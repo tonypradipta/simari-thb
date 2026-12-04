@@ -1,0 +1,647 @@
+'use client'
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ApiError, getAuthToken, setAuthToken, simariApi } from './services/api'
+import type {
+  AppNotification,
+  AppUser,
+  Assessment,
+  AssessmentStage,
+  Attachment,
+  AuditLog,
+  ConsolidationBatch,
+  Evaluation,
+  ExistingControl,
+  MasterVersion,
+  MonitoringEntry,
+  Organization,
+  Period,
+  RcaRecord,
+  ReportStatus,
+  Risk,
+  RiskContext,
+  Rtp,
+  SystemSettings,
+  UnitReport,
+} from './types'
+
+interface DataState {
+  orgs: Organization[]
+  users: AppUser[]
+  periods: Period[]
+  risks: Risk[]
+  rtps: Rtp[]
+  monitoring: MonitoringEntry[]
+  attachments: Attachment[]
+  reports: UnitReport[]
+  consolidations: ConsolidationBatch[]
+  audit: AuditLog[]
+  notifications: AppNotification[]
+  contexts: RiskContext[]
+  masterVersions: MasterVersion[]
+  settings: SystemSettings
+}
+
+const emptyData: DataState = {
+  orgs: [],
+  users: [],
+  periods: [],
+  risks: [],
+  rtps: [],
+  monitoring: [],
+  attachments: [],
+  reports: [],
+  consolidations: [],
+  audit: [],
+  notifications: [],
+  contexts: [],
+  masterVersions: [],
+  settings: {
+    fgdRespondents: 6,
+    treatedAssessmentEnabled: false,
+    autosaveDraft: true,
+    maxUploadMb: 10,
+    spiApprovalRequired: false,
+    directorApprovalRequired: false,
+  },
+}
+
+let seq = 1000
+export const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`
+
+export type ReviewAction = 'mulai' | 'setujui' | 'revisi' | 'kunci' | 'buka'
+
+interface StoreValue extends DataState {
+  ready: boolean
+  user: AppUser | null
+  year: number
+  setYear: (y: number) => void
+  login: (email: string, password: string) => Promise<{ ok: boolean; user?: AppUser; message?: string }>
+  loginDemo: (userId: string) => Promise<{ ok: boolean; user?: AppUser; message?: string }>
+  logout: () => Promise<void>
+  updateProfile: (patch: { name: string; position: string; nip: string }) => Promise<AppUser>
+  changePassword: (currentPassword: string, newPassword: string, confirmPassword: string) => Promise<{ ok: boolean; message: string }>
+  refresh: () => Promise<void>
+  scopeOrgIds: string[]
+  isLocked: (orgId: string, year: number) => boolean
+  reportFor: (orgId: string, year: number) => UnitReport | undefined
+  saveRisk: (risk: Risk, isEdit?: boolean) => Promise<Risk>
+  archiveRisk: (id: string) => Promise<void>
+  deleteDraftRisk: (id: string) => Promise<void>
+  duplicateRisk: (id: string) => Promise<Risk | null>
+  saveAssessment: (riskId: string, stage: AssessmentStage, a: Assessment) => Promise<Risk>
+  saveControls: (riskId: string, controls: ExistingControl[]) => Promise<Risk>
+  saveEvaluation: (riskId: string, e: Evaluation) => Promise<Risk>
+  saveRca: (riskId: string, r: RcaRecord) => Promise<Risk>
+  saveOccurrence: (riskId: string, o: { semester1: number; semester2: number }) => Promise<Risk>
+  saveRtp: (rtp: Rtp) => Promise<{ ok: boolean; message?: string }>
+  deleteRtp: (id: string) => Promise<{ ok: boolean; message?: string }>
+  addMonitoring: (entry: MonitoringEntry) => Promise<void>
+  uploadAttachment: (file: File, riskId: string, rtpId: string, description: string) => Promise<Attachment>
+  deleteAttachment: (id: string) => Promise<void>
+  saveContext: (ctx: RiskContext) => Promise<void>
+  submitReport: (orgId: string, year: number) => Promise<{ ok: boolean; message?: string }>
+  reviewReport: (reportId: string, action: ReviewAction, note: string) => Promise<void>
+  updateReportReview: (reportId: string, patch: Partial<UnitReport>) => Promise<void>
+  createConsolidation: (year: number, orgIds: string[], riskCount: number) => Promise<ConsolidationBatch>
+  saveOrg: (o: Organization) => Promise<void>
+  deleteOrg: (id: string) => Promise<void>
+  saveUser: (u: AppUser & { password?: string }) => Promise<void>
+  deleteUser: (id: string) => Promise<void>
+  savePeriod: (p: Period) => Promise<void>
+  deletePeriod: (id: string) => Promise<void>
+  addMasterVersion: (v: MasterVersion) => Promise<void>
+  updateSettings: (s: Partial<SystemSettings>) => Promise<void>
+  markNotification: (id: string) => Promise<void>
+  markAllNotifications: () => Promise<void>
+  logExport: (record: string) => Promise<void>
+  resetAuditLogs: () => Promise<void>
+  myNotifications: AppNotification[]
+}
+
+const StoreContext = createContext<StoreValue | null>(null)
+
+export function descendantIds(orgs: Organization[], rootId: string): string[] {
+  const out = [rootId]
+  const walk = (id: string) => {
+    orgs.filter((o) => o.parentId === id).forEach((c) => {
+      out.push(c.id)
+      walk(c.id)
+    })
+  }
+  walk(rootId)
+  return out
+}
+
+const LOCKED_FOR_USER: ReportStatus[] = ['Diajukan', 'Dalam Pemeriksaan', 'Diajukan Ulang', 'Disetujui', 'Dikunci', 'Dikonsolidasikan']
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<DataState>(emptyData)
+  const [user, setUser] = useState<AppUser | null>(null)
+  const [ready, setReady] = useState(false)
+  const [year, setYear] = useState(2026)
+
+  const applyBootstrap = useCallback((payload: Awaited<ReturnType<typeof simariApi.bootstrap>>) => {
+    setUser(payload.user)
+    setData({
+      orgs: payload.orgs,
+      users: payload.users,
+      periods: payload.periods,
+      risks: payload.risks,
+      rtps: payload.rtps,
+      monitoring: payload.monitoring,
+      attachments: payload.attachments,
+      reports: payload.reports,
+      consolidations: payload.consolidations,
+      audit: payload.audit,
+      notifications: payload.notifications,
+      contexts: payload.contexts,
+      masterVersions: payload.masterVersions,
+      settings: payload.settings,
+    })
+  }, [])
+
+  const loadLoginOptions = useCallback(async () => {
+    try {
+      const res = await simariApi.loginOptions()
+      setData((d) => ({ ...d, users: res.users, orgs: res.orgs }))
+    } catch {
+      // Backend might be temporarily unreachable on first render; keep empty lists safely.
+    }
+  }, [])
+
+  const refresh = useCallback(async () => {
+    const payload = await simariApi.bootstrap()
+    applyBootstrap(payload)
+  }, [applyBootstrap])
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      const token = getAuthToken()
+      if (token) {
+        try {
+          const payload = await simariApi.bootstrap()
+          if (active) applyBootstrap(payload)
+        } catch {
+          setAuthToken(null)
+          if (active) {
+            setUser(null)
+            await loadLoginOptions()
+          }
+        }
+      } else {
+        await loadLoginOptions()
+      }
+      if (active) setReady(true)
+    })()
+    return () => {
+      active = false
+    }
+  }, [applyBootstrap, loadLoginOptions])
+
+  const completeLogin = useCallback(
+    async (body: { email: string; password: string } | { demoUserId: string }) => {
+      try {
+        const res = await simariApi.login(body)
+        setAuthToken(res.token)
+        const payload = await simariApi.bootstrap()
+        applyBootstrap(payload)
+        return { ok: true, user: payload.user }
+      } catch (err) {
+        const message = err instanceof ApiError ? err.message : 'Gagal masuk ke server.'
+        return { ok: false, message }
+      }
+    },
+    [applyBootstrap],
+  )
+
+  const login = useCallback((email: string, password: string) => completeLogin({ email, password }), [completeLogin])
+  const loginDemo = useCallback((demoUserId: string) => completeLogin({ demoUserId }), [completeLogin])
+
+  const logout = useCallback(async () => {
+    try {
+      if (getAuthToken()) await simariApi.logout()
+    } catch {
+      // Ignore logout network error when clearing session locally.
+    }
+    setAuthToken(null)
+    setUser(null)
+    setData(emptyData)
+    await loadLoginOptions()
+  }, [loadLoginOptions])
+
+  const updateProfile = useCallback(async (patch: { name: string; position: string; nip: string }) => {
+    const res = await simariApi.updateProfile(patch)
+    setUser(res.user)
+    setData((d) => ({
+      ...d,
+      users: d.users.map((u) => (u.id === res.user.id ? res.user : u)),
+    }))
+    return res.user
+  }, [])
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string, confirmPassword: string) => {
+    return simariApi.changePassword({
+      currentPassword,
+      newPassword,
+      newPassword_confirmation: confirmPassword,
+    })
+  }, [])
+
+  const scopeOrgIds = useMemo(() => {
+    if (!user) return []
+    if (user.role === 'superadmin') return data.orgs.map((o) => o.id)
+    return descendantIds(data.orgs, user.orgId)
+  }, [user, data.orgs])
+
+  const reportFor = useCallback(
+    (orgId: string, y: number) => data.reports.find((r) => r.orgId === orgId && r.year === y),
+    [data.reports],
+  )
+
+  const isLocked = useCallback(
+    (orgId: string, y: number) => {
+      if (user?.role === 'superadmin') return false
+      const unitRoot = data.orgs.find((o) => o.id === orgId)
+      const reportOrg = data.reports.find((r) => r.year === y && (r.orgId === orgId || r.orgId === unitRoot?.parentId))
+      if (!reportOrg) return y < 2026
+      return LOCKED_FOR_USER.includes(reportOrg.status)
+    },
+    [data.reports, data.orgs, user],
+  )
+
+  const upsertLocalRisk = useCallback((saved: Risk) => {
+    setData((d) => {
+      const exists = d.risks.some((r) => r.id === saved.id)
+      return {
+        ...d,
+        risks: exists ? d.risks.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...d.risks],
+      }
+    })
+  }, [])
+
+  const saveRisk = useCallback(
+    async (risk: Risk, isEdit?: boolean) => {
+      const exists = isEdit ?? data.risks.some((r) => r.id === risk.id)
+      const res = exists ? await simariApi.updateRisk(risk.id, risk) : await simariApi.createRisk(risk)
+      upsertLocalRisk(res.risk)
+      return res.risk
+    },
+    [data.risks, upsertLocalRisk],
+  )
+
+  const archiveRisk = useCallback(
+    async (id: string) => {
+      const res = await simariApi.archiveRisk(id)
+      upsertLocalRisk(res.risk)
+    },
+    [upsertLocalRisk],
+  )
+
+  const deleteDraftRisk = useCallback(async (id: string) => {
+    await simariApi.deleteRisk(id)
+    setData((d) => ({
+      ...d,
+      risks: d.risks.filter((x) => x.id !== id),
+      rtps: d.rtps.filter((t) => t.riskId !== id),
+    }))
+  }, [])
+
+  const duplicateRisk = useCallback(
+    async (id: string) => {
+      const res = await simariApi.duplicateRisk(id)
+      upsertLocalRisk(res.risk)
+      return res.risk
+    },
+    [upsertLocalRisk],
+  )
+
+  const saveAssessment = useCallback(
+    async (riskId: string, stage: AssessmentStage, as: Assessment) => {
+      const res = await simariApi.saveAssessment(riskId, stage, as)
+      upsertLocalRisk(res.risk)
+      return res.risk
+    },
+    [upsertLocalRisk],
+  )
+
+  const saveControls = useCallback(
+    async (riskId: string, controls: ExistingControl[]) => {
+      const res = await simariApi.saveControls(riskId, controls)
+      upsertLocalRisk(res.risk)
+      return res.risk
+    },
+    [upsertLocalRisk],
+  )
+
+  const saveEvaluation = useCallback(
+    async (riskId: string, e: Evaluation) => {
+      const res = await simariApi.saveEvaluation(riskId, e)
+      upsertLocalRisk(res.risk)
+      return res.risk
+    },
+    [upsertLocalRisk],
+  )
+
+  const saveRca = useCallback(
+    async (riskId: string, rca: RcaRecord) => {
+      const res = await simariApi.saveRca(riskId, rca)
+      upsertLocalRisk(res.risk)
+      return res.risk
+    },
+    [upsertLocalRisk],
+  )
+
+  const saveOccurrence = useCallback(
+    async (riskId: string, o: { semester1: number; semester2: number }) => {
+      const res = await simariApi.saveOccurrence(riskId, o)
+      upsertLocalRisk(res.risk)
+      return res.risk
+    },
+    [upsertLocalRisk],
+  )
+
+  const saveRtp = useCallback(
+    async (rtp: Rtp) => {
+      try {
+        const exists = data.rtps.some((t) => t.id === rtp.id)
+        const res = await simariApi.saveRtp(rtp, exists)
+        if (res.rtp) {
+          const saved = res.rtp
+          setData((d) => ({
+            ...d,
+            rtps: exists ? d.rtps.map((t) => (t.id === saved.id ? saved : t)) : [...d.rtps, saved],
+          }))
+        }
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, message: err instanceof ApiError ? err.message : 'Gagal menyimpan RTP' }
+      }
+    },
+    [data.rtps],
+  )
+
+  const deleteRtp = useCallback(async (id: string) => {
+    try {
+      await simariApi.deleteRtp(id)
+      setData((d) => ({
+        ...d,
+        rtps: d.rtps.filter((t) => t.id !== id),
+        monitoring: d.monitoring.filter((m) => m.rtpId !== id),
+      }))
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, message: err instanceof ApiError ? err.message : 'RTP tidak dapat dihapus' }
+    }
+  }, [])
+
+  const addMonitoring = useCallback(async (entry: MonitoringEntry) => {
+    const res = await simariApi.addMonitoring(entry)
+    setData((d) => ({
+      ...d,
+      monitoring: [res.entry, ...d.monitoring],
+      rtps: d.rtps.map((t) => (t.id === res.rtp.id ? res.rtp : t)),
+    }))
+  }, [])
+
+  const uploadAttachment = useCallback(async (file: File, riskId: string, rtpId: string, description: string) => {
+    const res = await simariApi.uploadAttachment(file, riskId, rtpId, description)
+    setData((d) => ({ ...d, attachments: [res.attachment, ...d.attachments] }))
+    return res.attachment
+  }, [])
+
+  const deleteAttachment = useCallback(async (id: string) => {
+    await simariApi.deleteAttachment(id)
+    setData((d) => ({
+      ...d,
+      attachments: d.attachments.filter((a) => a.id !== id),
+      monitoring: d.monitoring.map((m) => ({ ...m, attachmentIds: m.attachmentIds.filter((x) => x !== id) })),
+    }))
+  }, [])
+
+  const saveContext = useCallback(async (ctx: RiskContext) => {
+    const res = await simariApi.saveContext(ctx)
+    setData((d) => {
+      const exists = d.contexts.some((c) => c.orgId === res.context.orgId && c.year === res.context.year)
+      return {
+        ...d,
+        contexts: exists
+          ? d.contexts.map((c) => (c.orgId === res.context.orgId && c.year === res.context.year ? res.context : c))
+          : [...d.contexts, res.context],
+      }
+    })
+  }, [])
+
+  const submitReport = useCallback(async (orgId: string, y: number) => {
+    try {
+      const res = await simariApi.submitReport(orgId, y)
+      if (res.report) {
+        setData((d) => ({
+          ...d,
+          reports: d.reports.map((r) => (r.id === res.report!.id ? res.report! : r)),
+        }))
+      }
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, message: err instanceof ApiError ? err.message : 'Gagal mengajukan laporan.' }
+    }
+  }, [])
+
+  const reviewReport = useCallback(async (reportId: string, action: ReviewAction, note: string) => {
+    const res = await simariApi.reviewReport(reportId, action, note)
+    setData((d) => ({
+      ...d,
+      reports: d.reports.map((r) => (r.id === reportId ? res.report : r)),
+    }))
+  }, [])
+
+  const updateReportReview = useCallback(async (reportId: string, patch: Partial<UnitReport>) => {
+    const res = await simariApi.updateReport(reportId, patch)
+    setData((d) => ({
+      ...d,
+      reports: d.reports.map((r) => (r.id === reportId ? res.report : r)),
+    }))
+  }, [])
+
+  const createConsolidation = useCallback(async (y: number, orgIds: string[], riskCount: number) => {
+    const res = await simariApi.createConsolidation(y, orgIds, riskCount)
+    setData((d) => ({
+      ...d,
+      consolidations: [res.batch, ...d.consolidations],
+      reports: d.reports.map((r) => res.reports.find((u) => u.id === r.id) ?? r),
+    }))
+    return res.batch
+  }, [])
+
+  const saveOrg = useCallback(
+    async (o: Organization) => {
+      const exists = data.orgs.some((x) => x.id === o.id)
+      const res = await simariApi.saveOrg(o, exists)
+      setData((d) => ({
+        ...d,
+        orgs: exists ? d.orgs.map((x) => (x.id === res.organization.id ? res.organization : x)) : [...d.orgs, res.organization],
+      }))
+    },
+    [data.orgs],
+  )
+
+  const deleteOrg = useCallback(async (id: string) => {
+    await simariApi.deleteOrg(id)
+    setData((d) => ({ ...d, orgs: d.orgs.filter((x) => x.id !== id) }))
+  }, [])
+
+  const saveUser = useCallback(
+    async (u: AppUser & { password?: string }) => {
+      const exists = data.users.some((x) => x.id === u.id)
+      const res = await simariApi.saveUser(u, exists)
+      setData((d) => ({
+        ...d,
+        users: exists ? d.users.map((x) => (x.id === res.user.id ? res.user : x)) : [...d.users, res.user],
+      }))
+    },
+    [data.users],
+  )
+
+  const deleteUser = useCallback(async (id: string) => {
+    await simariApi.deleteUser(id)
+    setData((d) => ({ ...d, users: d.users.filter((x) => x.id !== id) }))
+  }, [])
+
+  const savePeriod = useCallback(
+    async (p: Period) => {
+      const exists = data.periods.some((x) => x.id === p.id)
+      const res = await simariApi.savePeriod(p, exists)
+      setData((d) => ({
+        ...d,
+        periods: exists ? d.periods.map((x) => (x.id === res.period.id ? res.period : x)) : [...d.periods, res.period],
+      }))
+    },
+    [data.periods],
+  )
+
+  const deletePeriod = useCallback(async (id: string) => {
+    await simariApi.deletePeriod(id)
+    setData((d) => ({ ...d, periods: d.periods.filter((x) => x.id !== id) }))
+  }, [])
+
+  const addMasterVersion = useCallback(async (v: MasterVersion) => {
+    const res = await simariApi.addMasterVersion(v)
+    setData((d) => ({
+      ...d,
+      masterVersions: [
+        res.masterVersion,
+        ...d.masterVersions.map((m) =>
+          m.key === res.masterVersion.key && res.masterVersion.status === 'Berlaku' && m.status === 'Berlaku'
+            ? { ...m, status: 'Tidak Berlaku' as const }
+            : m,
+        ),
+      ],
+    }))
+  }, [])
+
+  const updateSettings = useCallback(async (s: Partial<SystemSettings>) => {
+    const res = await simariApi.updateSettings(s)
+    setData((d) => ({ ...d, settings: res.settings }))
+  }, [])
+
+  const markNotification = useCallback(async (id: string) => {
+    await simariApi.markNotification(id)
+    setData((d) => ({ ...d, notifications: d.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) }))
+  }, [])
+
+  const myNotifications = useMemo(() => {
+    if (!user) return []
+    return data.notifications.filter((n) => n.audience.role === user.role && (!n.audience.orgId || scopeOrgIds.includes(n.audience.orgId)))
+  }, [data.notifications, user, scopeOrgIds])
+
+  const markAllNotifications = useCallback(async () => {
+    await simariApi.markAllNotifications()
+    const ids = new Set(myNotifications.map((n) => n.id))
+    setData((d) => ({ ...d, notifications: d.notifications.map((n) => (ids.has(n.id) ? { ...n, read: true } : n)) }))
+  }, [myNotifications])
+
+  const logExport = useCallback(async (record: string) => {
+    try {
+      const res = await simariApi.logExport(record)
+      setData((d) => ({ ...d, audit: [res.auditLog, ...d.audit] }))
+    } catch {
+      // Do not block client-side CSV download if audit call fails.
+    }
+  }, [])
+
+  const resetAuditLogs = useCallback(async () => {
+    await simariApi.resetAuditLogs()
+    setData((d) => ({ ...d, audit: [] }))
+  }, [])
+
+  const value: StoreValue = {
+    ...data,
+    ready,
+    user,
+    year,
+    setYear,
+    login,
+    loginDemo,
+    logout,
+    updateProfile,
+    changePassword,
+    refresh,
+    scopeOrgIds,
+    isLocked,
+    reportFor,
+    saveRisk,
+    archiveRisk,
+    deleteDraftRisk,
+    duplicateRisk,
+    saveAssessment,
+    saveControls,
+    saveEvaluation,
+    saveRca,
+    saveOccurrence,
+    saveRtp,
+    deleteRtp,
+    addMonitoring,
+    uploadAttachment,
+    deleteAttachment,
+    saveContext,
+    submitReport,
+    reviewReport,
+    updateReportReview,
+    createConsolidation,
+    saveOrg,
+    deleteOrg,
+    saveUser,
+    deleteUser,
+    savePeriod,
+    deletePeriod,
+    addMasterVersion,
+    updateSettings,
+    markNotification,
+    markAllNotifications,
+    logExport,
+    resetAuditLogs,
+    myNotifications,
+  }
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext)
+  if (!ctx) throw new Error('useStore must be used inside StoreProvider')
+  return ctx
+}
+
+export function useScopedRisks(includeArchived = false) {
+  const { risks, scopeOrgIds, year } = useStore()
+  return useMemo(
+    () => risks.filter((r) => scopeOrgIds.includes(r.orgId) && r.year === year && (includeArchived || r.status !== 'arsip')),
+    [risks, scopeOrgIds, year, includeArchived],
+  )
+}
+
+export function useOrgName() {
+  const { orgs } = useStore()
+  return useCallback((id: string) => orgs.find((o) => o.id === id)?.name ?? '-', [orgs])
+}

@@ -1,0 +1,164 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Inter', 'Inter Fallback', ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-navy: var(--navy);
+  --color-navy-2: var(--navy-2);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-sky: var(--sky);
+  --color-pale: var(--pale);
+  --color-subtle: var(--subtle);
+  --color-risk-st: var(--risk-st);
+  --color-risk-t: var(--risk-t);
+  --color-risk-s: var(--risk-s);
+  --color-risk-r: var(--risk-r);
+  --color-risk-sr: var(--risk-sr);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  color-scheme: light;
+  --navy: #102d50;
+  --navy-2: #163f69;
+  --brand: #1d5f91;
+  --brand-2: #287db8;
+  --sky: #55a6e8;
+  --pale: #eaf4fc;
+  --subtle: #94a3b8;
+
+  --background: #f4f8fc;
+  --foreground: #172b42;
+  --card: #ffffff;
+  --card-foreground: #172b42;
+  --popover: #ffffff;
+  --popover-foreground: #172b42;
+  --primary: #1d5f91;
+  --primary-foreground: #ffffff;
+  --secondary: #eef5fb;
+  --secondary-foreground: #163f69;
+  --muted: #eef5fb;
+  --muted-foreground: #60758a;
+  --accent: #eaf4fc;
+  --accent-foreground: #163f69;
+  --destructive: #c62828;
+  --border: #e1eaf2;
+  --input: #d6e2ed;
+  --ring: #55a6e8;
+  --chart-1: #102d50;
+  --chart-2: #1d5f91;
+  --chart-3: #287db8;
+  --chart-4: #55a6e8;
+  --chart-5: #8cc8f4;
+  --radius: 0.75rem;
+
+  --sidebar: #102d50;
+  --sidebar-foreground: #c9dcee;
+  --sidebar-primary: #55a6e8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(140, 200, 244, 0.12);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(140, 200, 244, 0.14);
+  --sidebar-ring: #55a6e8;
+
+  --risk-st: #d32f2f;
+  --risk-t: #ef6c00;
+  --risk-s: #f2c230;
+  --risk-r: #2e9d57;
+  --risk-sr: #2f6fd6;
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, #102d50, #1d5f91);
+}
+@utility bg-brand-gradient-soft {
+  background-image: linear-gradient(135deg, #1d5f91, #55a6e8);
+}
+@utility bg-brand-gradient-mid {
+  background-image: linear-gradient(135deg, #163f69, #287db8);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: #287db8 #eaf4fc;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #eaf4fc;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #287db8, #1d5f91);
+    border-radius: 9999px;
+    border: 2px solid #eaf4fc;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(180deg, #1d5f91, #102d50);
+  }
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff;
+  }
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
