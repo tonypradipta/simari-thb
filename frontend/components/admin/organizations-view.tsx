@@ -17,10 +17,10 @@ import { cn } from '@/lib/utils'
 
 const ORG_TYPES: { value: OrgType; label: string }[] = [
   { value: 'perusahaan', label: 'Perusahaan' },
-  { value: 'bidang', label: 'Bidang / Satuan' },
+  { value: 'bidang', label: 'Direktorat' },
+  { value: 'bagian', label: 'Bidang / Satuan' },
   { value: 'cabang', label: 'Cabang' },
-  { value: 'bagian', label: 'Bagian' },
-  { value: 'seksi', label: 'Seksi' },
+  { value: 'seksi', label: 'Sub Bidang / Unit' },
 ]
 
 const emptyOrg = (): Organization => ({
@@ -111,7 +111,11 @@ export function OrganizationsView() {
       key: 'type',
       header: 'Tingkat',
       sortValue: (o) => o.type,
-      cell: (o) => <span className="capitalize text-xs text-muted-foreground">{o.type}</span>,
+      cell: (o) => (
+        <span className="text-xs text-muted-foreground">
+          {ORG_TYPES.find((t) => t.value === o.type)?.label ?? o.type}
+        </span>
+      ),
     },
     {
       key: 'parent',
@@ -175,7 +179,7 @@ export function OrganizationsView() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Manajemen Organisasi"
-        description="Kelola struktur hierarki perusahaan, bidang, cabang, bagian, dan seksi"
+        description="Kelola struktur hierarki perusahaan, direktorat, bidang, cabang, dan sub bidang"
         actions={
           <Button
             className="bg-brand-gradient"
@@ -241,13 +245,13 @@ export function OrganizationsView() {
           {form && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Kode Divisi" htmlFor="org-code" required>
-                <Input id="org-code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="mis. DST" />
+                <Input id="org-code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="Masukkan kode unit / divisi" />
               </Field>
               <Field label="Tingkat" htmlFor="org-type" required>
                 <SimpleSelect id="org-type" value={form.type} onChange={(v) => setForm({ ...form, type: v as OrgType })} options={ORG_TYPES} />
               </Field>
               <Field label="Nama Divisi" htmlFor="org-name" required className="sm:col-span-2">
-                <Input id="org-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="mis. Bagian Distribusi" />
+                <Input id="org-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Masukkan nama unit / divisi" />
               </Field>
               <Field label="Induk Organisasi" htmlFor="org-parent" className="sm:col-span-2">
                 <SimpleSelect

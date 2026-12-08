@@ -1,7 +1,5 @@
-import { DocumentsView } from '@/components/admin/documents-view'
-
-export const metadata = { title: 'Manajemen Dokumen' }
+import { redirect } from 'next/navigation'
 
 export default function Page() {
-  return <DocumentsView />
+  redirect('/admin/konsolidasi')
 }

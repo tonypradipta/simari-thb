@@ -224,4 +224,25 @@ class ReportController extends Controller
 
         return response()->json(['report' => $rep->fresh()->toFrontendArray()]);
     }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        if ($request->user()->role !== 'superadmin') {
+            return response()->json(['message' => 'Hanya Super Admin yang dapat menghapus laporan.'], 403);
+        }
+
+        $rep = UnitReport::findOrFail($id);
+        if (in_array($rep->status, ['Disetujui', 'Dikunci', 'Dikonsolidasikan'], true)) {
+            return response()->json(['message' => 'Laporan yang sudah disetujui tidak dapat dihapus.'], 422);
+        }
+
+        $orgName = Organization::find($rep->org_id)?->name ?? $rep->org_id;
+        $prevStatus = $rep->status;
+        $year = $rep->year;
+        $rep->delete();
+
+        SimariService::log($request->user(), 'Hapus Data', "Laporan {$orgName} {$year}", $prevStatus, 'dihapus');
+
+        return response()->json(['ok' => true]);
+    }
 }

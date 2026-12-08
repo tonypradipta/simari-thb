@@ -52,7 +52,8 @@ export function DataTable<T extends { id: string }>({
 
   return (
     <div className="flex flex-col">
-      <div className="overflow-x-auto">
+      {/* Desktop Table */}
+      <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>
             <tr className="border-b bg-muted/60">
@@ -102,8 +103,53 @@ export function DataTable<T extends { id: string }>({
           </tbody>
         </table>
       </div>
+
+      {/* Mobile Card List */}
+      <div className="divide-y md:hidden animate-stagger">
+        {visible.length === 0 && (
+          <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+            <Inbox className="size-6 text-subtle" aria-hidden />
+            <p className="text-sm font-medium text-foreground">{emptyTitle}</p>
+            {emptyDescription && <p className="max-w-sm text-xs text-muted-foreground">{emptyDescription}</p>}
+          </div>
+        )}
+        {visible.map((row) => (
+          <div
+            key={row.id}
+            onClick={onRowClick ? () => onRowClick(row) : undefined}
+            className={cn(
+              'flex flex-col gap-2.5 p-4 transition-colors',
+              onRowClick && 'cursor-pointer active:bg-pale/70',
+              rowClassName?.(row),
+            )}
+          >
+            {columns.map((c, idx) => {
+              const isFirst = idx === 0
+              const isActionOnly = !c.header && idx === columns.length - 1
+              return (
+                <div
+                  key={c.key}
+                  className={cn(
+                    'flex flex-col gap-0.5 text-[13px]',
+                    isFirst && 'pb-1',
+                    isActionOnly && 'flex-row flex-wrap items-center justify-end gap-2 border-t pt-2',
+                  )}
+                >
+                  {c.header && (
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {c.header}
+                    </span>
+                  )}
+                  <div className="min-w-0 break-words text-foreground">{c.cell(row)}</div>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+
       {sorted.length > pageSize && (
-        <div className="flex items-center justify-between border-t px-4 py-2.5 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground">
           <span>
             Menampilkan {current * pageSize + 1}–{Math.min(sorted.length, (current + 1) * pageSize)} dari {sorted.length}
           </span>

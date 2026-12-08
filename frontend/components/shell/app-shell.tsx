@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Bell, CalendarDays, ChevronsLeft, ChevronsRight, LogOut, Menu, UserCircle } from 'lucide-react'
+import { Activity, Bell, CalendarDays, ChevronsLeft, ChevronsRight, ClipboardCheck, GitMerge, LayoutDashboard, ListChecks, LogOut, Menu, Scale, UserCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -15,7 +15,7 @@ import { EXTRA_CRUMBS, homeFor, navFor, type NavGroup } from '@/lib/navigation'
 import { useStore } from '@/lib/store'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { BrandLockup } from './brand'
+import { BrandLockup, BrandMark } from './brand'
 
 function SidebarNav({ groups, collapsed, onNavigate }: { groups: NavGroup[]; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname()
@@ -33,12 +33,12 @@ function SidebarNav({ groups, collapsed, onNavigate }: { groups: NavGroup[]; col
                 onClick={onNavigate}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors',
+                  'group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-200 active:scale-[0.98]',
                   active ? 'bg-brand-gradient-soft text-sidebar-primary-foreground shadow-sm' : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                   collapsed && 'justify-center px-0',
                 )}
               >
-                <item.icon className={cn('size-4 shrink-0', active ? 'text-primary-foreground' : 'text-sky/80')} aria-hidden />
+                <item.icon className={cn('size-4 shrink-0 transition-transform duration-200 group-hover:scale-110', active ? 'text-primary-foreground' : 'text-sky/80')} aria-hidden />
                 {collapsed ? <span className="sr-only">{item.label}</span> : <span className="truncate">{item.label}</span>}
               </Link>
             )
@@ -65,9 +65,9 @@ function NotificationBell() {
     <Popover>
       <PopoverTrigger render={<Button variant="ghost" size="icon" className="relative" aria-label={`Notifikasi, ${unread} belum dibaca`} />}>
         <Bell className="size-4.5" />
-        {unread > 0 && <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-risk-st text-[9px] font-bold text-primary-foreground">{unread}</span>}
+        {unread > 0 && <span className="animate-pulse-ring absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-risk-st text-[9px] font-bold text-primary-foreground">{unread}</span>}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-[calc(100vw-2rem)] max-w-80 p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <p className="text-sm font-semibold">Notifikasi</p>
           <button type="button" onClick={markAllNotifications} className="text-xs font-medium text-brand hover:underline">Tandai semua dibaca</button>
@@ -143,9 +143,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-screen">
         <div className="hidden w-64 bg-sidebar lg:block" />
-        <div className="flex flex-1 flex-col gap-4 p-6">
-          <Skeleton className="h-10 w-72" />
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="flex flex-1 flex-col gap-4 p-4 sm:p-6">
+          <Skeleton className="h-10 w-48 sm:w-72" />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
           </div>
           <Skeleton className="h-80" />
@@ -207,18 +207,24 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card/95 px-4 backdrop-blur md:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-2 border-b bg-card/95 px-3 backdrop-blur-md sm:gap-3 sm:px-5 md:px-6">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Buka menu">
             <Menu className="size-5" />
           </Button>
+          <Link href={homeFor(user.role)} className="flex items-center gap-2 md:hidden" aria-label="SIMARI THB – Beranda">
+            <BrandMark tone="light" className="size-8" />
+            <span className="hidden text-sm font-bold tracking-tight text-navy sm:inline">
+              SIMARI <span className="text-brand">THB</span>
+            </span>
+          </Link>
           <Breadcrumbs groups={groups} />
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <div className="flex items-center gap-1.5">
               <CalendarDays className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
               <SimpleSelect
                 size="sm"
                 ariaLabel="Filter tahun periode"
-                className="w-[150px] sm:w-[190px]"
+                className="w-[128px] sm:w-[190px]"
                 value={String(year)}
                 onChange={(v) => setYear(Number(v))}
                 options={years.map((y) => ({ value: String(y), label: `Periode ${y}${periods.find((p) => p.type === 'tahunan' && p.year === y)?.status === 'aktif' ? ' (Aktif)' : ''}` }))}
@@ -226,8 +232,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <NotificationBell />
             <DropdownMenu>
-              <DropdownMenuTrigger render={<button type="button" className="flex items-center gap-2 rounded-lg p-1 pr-2 hover:bg-accent" aria-label="Menu pengguna" />}>
-                <span className="flex size-8 items-center justify-center rounded-full bg-brand-gradient text-xs font-semibold text-primary-foreground">
+              <DropdownMenuTrigger render={<button type="button" className="flex items-center gap-2 rounded-lg p-1 transition-colors hover:bg-accent active:scale-95 md:pr-2" aria-label="Menu pengguna" />}>
+                <span className="flex size-8 items-center justify-center rounded-full bg-brand-gradient text-xs font-semibold text-primary-foreground shadow-xs">
                   {user.name.split(' ').slice(0, 2).map((s) => s[0]).join('')}
                 </span>
                 <span className="hidden flex-col text-left leading-tight md:flex">
@@ -252,12 +258,85 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         {activePeriod?.status === 'ditutup' && (
-          <div className="no-print border-b bg-pale px-6 py-2 text-xs text-navy-2">
+          <div className="no-print border-b bg-pale px-4 py-2 text-xs text-navy-2 sm:px-6">
             Anda melihat periode {year} yang telah ditutup. Data bersifat historis dan hanya dapat dibaca.
           </div>
         )}
-        <main className="flex-1 px-4 py-6 md:px-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-3 py-4 pb-24 sm:px-5 sm:py-6 lg:px-8 lg:pb-8">
+          <div key={pathname} className="animate-page-enter">
+            {children}
+          </div>
+        </main>
       </div>
+
+      <MobileBottomNav role={user.role} pathname={pathname} onOpenMenu={() => setMobileOpen(true)} />
     </div>
+  )
+}
+
+function MobileBottomNav({
+  role,
+  pathname,
+  onOpenMenu,
+}: {
+  role: 'user' | 'superadmin'
+  pathname: string
+  onOpenMenu: () => void
+}) {
+  const quickItems =
+    role === 'superadmin'
+      ? [
+          { label: 'Beranda', href: '/admin/dashboard', icon: LayoutDashboard },
+          { label: 'Periksa', href: '/admin/pemeriksaan', icon: ClipboardCheck },
+          { label: 'Konsolidasi', href: '/admin/konsolidasi', icon: GitMerge },
+          { label: 'Pantau', href: '/admin/monitoring', icon: Activity },
+        ]
+      : [
+          { label: 'Beranda', href: '/unit/dashboard', icon: LayoutDashboard },
+          { label: 'Register', href: '/unit/risk-register', icon: ListChecks },
+          { label: 'Evaluasi', href: '/unit/evaluasi', icon: Scale },
+          { label: 'Pantau', href: '/unit/monitoring', icon: Activity },
+        ]
+
+  return (
+    <nav
+      aria-label="Navigasi cepat mobile"
+      className="no-print fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t bg-card/95 px-1 backdrop-blur-md shadow-[0_-4px_20px_-6px_rgba(16,45,80,0.08)] pb-[env(safe-area-inset-bottom)] lg:hidden"
+    >
+      {quickItems.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(item.href + '/')
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium transition-all duration-200 active:scale-95',
+              active ? 'text-brand font-semibold' : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <span
+              className={cn(
+                'flex h-7 w-11 items-center justify-center rounded-full transition-all duration-200',
+                active && 'bg-pale text-brand shadow-2xs',
+              )}
+            >
+              <item.icon className={cn('size-4 transition-transform duration-200', active && 'scale-110')} aria-hidden />
+            </span>
+            <span className="truncate">{item.label}</span>
+          </Link>
+        )
+      })}
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95"
+      >
+        <span className="flex h-7 w-11 items-center justify-center rounded-full">
+          <Menu className="size-4" aria-hidden />
+        </span>
+        <span>Menu</span>
+      </button>
+    </nav>
   )
 }

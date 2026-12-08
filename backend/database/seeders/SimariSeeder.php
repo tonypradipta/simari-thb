@@ -39,26 +39,75 @@ class SimariSeeder extends Seeder
         ];
 
         $orgs = [
+            // Puncak Perusahaan & Direksi
             ['id' => 'org-root', 'code' => 'PDAM-THB', 'name' => 'Perumda Air Minum Tirta Hita Buleleng', 'type' => 'perusahaan', 'parent_id' => null, 'active' => true],
-            ['id' => 'bid-staf', 'code' => 'SSD', 'name' => 'Satuan Staf Direksi', 'type' => 'bidang', 'parent_id' => 'org-root', 'active' => true],
-            ['id' => 'bid-adm', 'code' => 'BAK', 'name' => 'Bidang Administrasi & Keuangan', 'type' => 'bidang', 'parent_id' => 'org-root', 'active' => true],
-            ['id' => 'bid-tek', 'code' => 'BTK', 'name' => 'Bidang Teknik', 'type' => 'bidang', 'parent_id' => 'org-root', 'active' => true],
-            ['id' => 'cab-srt', 'code' => 'CSR', 'name' => 'Cabang Seririt', 'type' => 'cabang', 'parent_id' => 'org-root', 'active' => true],
-            ['id' => 'cab-kbt', 'code' => 'CKB', 'name' => 'Cabang Kubutambahan', 'type' => 'cabang', 'parent_id' => 'org-root', 'active' => true],
-            ['id' => 'bag-litbang', 'code' => 'LTB', 'name' => 'Bagian Litbang', 'type' => 'bagian', 'parent_id' => 'bid-staf', 'active' => true],
-            ['id' => 'bag-spi', 'code' => 'SPI', 'name' => 'Bagian SPI', 'type' => 'bagian', 'parent_id' => 'bid-staf', 'active' => true],
-            ['id' => 'bag-sekper', 'code' => 'SKP', 'name' => 'Bagian Sekretariat Perusahaan', 'type' => 'bagian', 'parent_id' => 'bid-adm', 'active' => true],
-            ['id' => 'bag-umum', 'code' => 'UMM', 'name' => 'Bagian Umum', 'type' => 'bagian', 'parent_id' => 'bid-adm', 'active' => true],
-            ['id' => 'bag-keu', 'code' => 'KEU', 'name' => 'Bagian Keuangan', 'type' => 'bagian', 'parent_id' => 'bid-adm', 'active' => true],
-            ['id' => 'bag-hublang', 'code' => 'HBL', 'name' => 'Bagian Hubungan Langganan', 'type' => 'bagian', 'parent_id' => 'bid-adm', 'active' => true],
-            ['id' => 'bag-perencana', 'code' => 'PRT', 'name' => 'Bagian Perencana Teknik', 'type' => 'bagian', 'parent_id' => 'bid-tek', 'active' => true],
-            ['id' => 'bag-produksi', 'code' => 'PRD', 'name' => 'Bagian Produksi', 'type' => 'bagian', 'parent_id' => 'bid-tek', 'active' => true],
-            ['id' => 'bag-distribusi', 'code' => 'DST', 'name' => 'Bagian Distribusi', 'type' => 'bagian', 'parent_id' => 'bid-tek', 'active' => true],
-            ['id' => 'sek-jaringan', 'code' => 'DST-PJ', 'name' => 'Seksi Pemeliharaan Jaringan', 'type' => 'seksi', 'parent_id' => 'bag-distribusi', 'active' => true],
-            ['id' => 'sek-nrw', 'code' => 'DST-NRW', 'name' => 'Seksi Pengendalian Kehilangan Air', 'type' => 'seksi', 'parent_id' => 'bag-distribusi', 'active' => true],
-            ['id' => 'srt-pelayanan', 'code' => 'CSR-PL', 'name' => 'Seksi Pelayanan Cabang Seririt', 'type' => 'seksi', 'parent_id' => 'cab-srt', 'active' => true],
-            ['id' => 'kbt-pelayanan', 'code' => 'CKB-PL', 'name' => 'Seksi Pelayanan Cabang Kubutambahan', 'type' => 'seksi', 'parent_id' => 'cab-kbt', 'active' => true],
+            ['id' => 'dir-utama', 'code' => 'DIR-UT', 'name' => 'Direktur Utama', 'type' => 'bidang', 'parent_id' => 'org-root', 'active' => true],
+            ['id' => 'dir-umum', 'code' => 'DIR-UM', 'name' => 'Direktur Umum', 'type' => 'bidang', 'parent_id' => 'dir-utama', 'active' => true],
+            ['id' => 'dir-teknik', 'code' => 'DIR-TK', 'name' => 'Direktur Teknik', 'type' => 'bidang', 'parent_id' => 'dir-utama', 'active' => true],
+
+            // Unit di bawah Direktur Utama
+            ['id' => 'bag-sekper', 'code' => 'SKP', 'name' => 'Sekretaris Perusahaan', 'type' => 'bagian', 'parent_id' => 'dir-utama', 'active' => true],
+            ['id' => 'sub-skp-protokol', 'code' => 'SKP-SP', 'name' => 'Sub Bidang Sekretariat & Protokol', 'type' => 'seksi', 'parent_id' => 'bag-sekper', 'active' => true],
+            ['id' => 'sub-skp-hukum', 'code' => 'SKP-HK', 'name' => 'Sub Bidang Hukum dan Tata Kelola', 'type' => 'seksi', 'parent_id' => 'bag-sekper', 'active' => true],
+            ['id' => 'sub-skp-humas', 'code' => 'SKP-HM', 'name' => 'Sub Bidang Humas & Pengelola Informasi Dokumentasi', 'type' => 'seksi', 'parent_id' => 'bag-sekper', 'active' => true],
+
+            ['id' => 'bag-spi', 'code' => 'SPI', 'name' => 'SPI', 'type' => 'bagian', 'parent_id' => 'dir-utama', 'active' => true],
+            ['id' => 'sub-spi-adm', 'code' => 'SPI-AK', 'name' => 'Sub Bidang PI Administrasi & Keuangan', 'type' => 'seksi', 'parent_id' => 'bag-spi', 'active' => true],
+            ['id' => 'sub-spi-tek', 'code' => 'SPI-TT', 'name' => 'Sub Bidang PI Teknik & Teknologi Sistem Informasi', 'type' => 'seksi', 'parent_id' => 'bag-spi', 'active' => true],
+
+            ['id' => 'bid-cabang', 'code' => 'CBG', 'name' => 'Cabang', 'type' => 'cabang', 'parent_id' => 'dir-utama', 'active' => true],
+            ['id' => 'sub-cb-adm', 'code' => 'CBG-AK', 'name' => 'Sub Bidang Administrasi & Keuangan', 'type' => 'seksi', 'parent_id' => 'bid-cabang', 'active' => true],
+            ['id' => 'sub-cb-tek', 'code' => 'CBG-TK', 'name' => 'Sub Bidang Teknik', 'type' => 'seksi', 'parent_id' => 'bid-cabang', 'active' => true],
+            ['id' => 'sub-cb-unit', 'code' => 'CBG-UN', 'name' => 'Unit', 'type' => 'seksi', 'parent_id' => 'bid-cabang', 'active' => true],
+            ['id' => 'cab-srt', 'code' => 'CSR', 'name' => 'Cabang Seririt', 'type' => 'cabang', 'parent_id' => 'bid-cabang', 'active' => true],
+            ['id' => 'cab-kbt', 'code' => 'CKB', 'name' => 'Cabang Kubutambahan', 'type' => 'cabang', 'parent_id' => 'bid-cabang', 'active' => true],
+
+            ['id' => 'bag-litbang', 'code' => 'LTB', 'name' => 'Penelitian & Pengembangan', 'type' => 'bagian', 'parent_id' => 'dir-utama', 'active' => true],
+            ['id' => 'sub-ltb-renstra', 'code' => 'LTB-RB', 'name' => 'Sub Bidang Renstra dan Pengembangan Bisnis', 'type' => 'seksi', 'parent_id' => 'bag-litbang', 'active' => true],
+            ['id' => 'sub-ltb-tsi', 'code' => 'LTB-TI', 'name' => 'Sub Bidang Pengembangan & Teknologi Sistem Informasi', 'type' => 'seksi', 'parent_id' => 'bag-litbang', 'active' => true],
+
+            // Bidang di bawah Direktur Umum
+            ['id' => 'bag-umum', 'code' => 'UMM', 'name' => 'Bidang Umum', 'type' => 'bagian', 'parent_id' => 'dir-umum', 'active' => true],
+            ['id' => 'sub-umm-kepeg', 'code' => 'UMM-KP', 'name' => 'Sub Bidang Kepegawaian', 'type' => 'seksi', 'parent_id' => 'bag-umum', 'active' => true],
+            ['id' => 'sub-umm-rt', 'code' => 'UMM-RT', 'name' => 'Sub Bidang Rumah Tangga & Pengamanan', 'type' => 'seksi', 'parent_id' => 'bag-umum', 'active' => true],
+            ['id' => 'sub-umm-gudang', 'code' => 'UMM-GD', 'name' => 'Sub Bidang Gudang & Adm Pengadaan', 'type' => 'seksi', 'parent_id' => 'bag-umum', 'active' => true],
+
+            ['id' => 'bag-keu', 'code' => 'KEU', 'name' => 'Bidang Keuangan', 'type' => 'bagian', 'parent_id' => 'dir-umum', 'active' => true],
+            ['id' => 'sub-keu-akt', 'code' => 'KEU-AK', 'name' => 'Sub Bidang Akuntansi', 'type' => 'seksi', 'parent_id' => 'bag-keu', 'active' => true],
+            ['id' => 'sub-keu-angg', 'code' => 'KEU-AA', 'name' => 'Sub Bidang Anggaran dan Aset', 'type' => 'seksi', 'parent_id' => 'bag-keu', 'active' => true],
+            ['id' => 'sub-keu-kas', 'code' => 'KEU-KP', 'name' => 'Sub Bidang Kas & Penagihan', 'type' => 'seksi', 'parent_id' => 'bag-keu', 'active' => true],
+
+            ['id' => 'bag-hublang', 'code' => 'HBL', 'name' => 'Bidang Hubungan Pelanggan', 'type' => 'bagian', 'parent_id' => 'dir-umum', 'active' => true],
+            ['id' => 'sub-hbl-plg', 'code' => 'HBL-PL', 'name' => 'Sub Bidang Pelanggan', 'type' => 'seksi', 'parent_id' => 'bag-hublang', 'active' => true],
+            ['id' => 'sub-hbl-sb', 'code' => 'HBL-SB', 'name' => 'Sub Bidang Sambungan Baru', 'type' => 'seksi', 'parent_id' => 'bag-hublang', 'active' => true],
+            ['id' => 'sub-hbl-meter', 'code' => 'HBL-PM', 'name' => 'Sub Bidang Pembaca Meter', 'type' => 'seksi', 'parent_id' => 'bag-hublang', 'active' => true],
+
+            // Bidang di bawah Direktur Teknik
+            ['id' => 'bag-perencana', 'code' => 'PRT', 'name' => 'Bidang Perencana Teknik', 'type' => 'bagian', 'parent_id' => 'dir-teknik', 'active' => true],
+            ['id' => 'sub-prt-rencana', 'code' => 'PRT-PT', 'name' => 'Sub Bidang Perencana Teknik', 'type' => 'seksi', 'parent_id' => 'bag-perencana', 'active' => true],
+            ['id' => 'sub-prt-pengawas', 'code' => 'PRT-PW', 'name' => 'Sub Bidang Pengawas Teknik', 'type' => 'seksi', 'parent_id' => 'bag-perencana', 'active' => true],
+            ['id' => 'sub-prt-rpam', 'code' => 'PRT-RP', 'name' => 'Sub Bidang Rencana Pengamanan Air Minum', 'type' => 'seksi', 'parent_id' => 'bag-perencana', 'active' => true],
+
+            ['id' => 'bag-distribusi', 'code' => 'DST', 'name' => 'Bidang Transmisi & Distribusi', 'type' => 'bagian', 'parent_id' => 'dir-teknik', 'active' => true],
+            ['id' => 'sub-dst-trans', 'code' => 'DST-TD', 'name' => 'Sub Bidang Transmisi & Distribusi', 'type' => 'seksi', 'parent_id' => 'bag-distribusi', 'active' => true],
+            ['id' => 'sub-dst-meter', 'code' => 'DST-MA', 'name' => 'Sub Bidang Meter Air', 'type' => 'seksi', 'parent_id' => 'bag-distribusi', 'active' => true],
+            ['id' => 'sub-dst-nrw', 'code' => 'DST-NRW', 'name' => 'Sub Bidang Pengendalian Kehilangan Air', 'type' => 'seksi', 'parent_id' => 'bag-distribusi', 'active' => true],
+
+            ['id' => 'bag-produksi', 'code' => 'PRD', 'name' => 'Bidang Produksi', 'type' => 'bagian', 'parent_id' => 'dir-teknik', 'active' => true],
+            ['id' => 'sub-prd-prod', 'code' => 'PRD-PR', 'name' => 'Sub Bidang Produksi', 'type' => 'seksi', 'parent_id' => 'bag-produksi', 'active' => true],
+            ['id' => 'sub-prd-me', 'code' => 'PRD-ME', 'name' => 'Sub Bidang Mekanikal & Elektrikal', 'type' => 'seksi', 'parent_id' => 'bag-produksi', 'active' => true],
+            ['id' => 'sub-prd-lab', 'code' => 'PRD-LB', 'name' => 'Sub Bidang Lab', 'type' => 'seksi', 'parent_id' => 'bag-produksi', 'active' => true],
         ];
+
+        // Bersihkan seksi/unit lama terlebih dahulu agar kode (mis. DST-NRW) tidak bentrok
+        foreach (['sek-jaringan', 'sek-nrw', 'srt-pelayanan', 'kbt-pelayanan'] as $obsoleteLeafId) {
+            $hasRefs = User::where('org_id', $obsoleteLeafId)->exists()
+                || Risk::where('org_id', $obsoleteLeafId)->exists()
+                || Attachment::where('org_id', $obsoleteLeafId)->exists();
+            if (!$hasRefs) {
+                Organization::where('id', $obsoleteLeafId)->delete();
+            }
+        }
 
         $orgCodeMap = [];
         foreach ($orgs as $org) {
@@ -67,20 +116,30 @@ class SimariSeeder extends Seeder
             Organization::updateOrCreate(['id' => $org['id']], $org);
         }
 
+        // Bersihkan bidang lama setelah unit di bawahnya dipindahkan ke Direksi baru
+        foreach (['bid-staf', 'bid-adm', 'bid-tek'] as $obsoleteId) {
+            $hasRefs = User::where('org_id', $obsoleteId)->exists()
+                || Risk::where('org_id', $obsoleteId)->exists()
+                || Attachment::where('org_id', $obsoleteId)->exists();
+            if (!$hasRefs) {
+                Organization::where('id', $obsoleteId)->delete();
+            }
+        }
+
         $defaultPassword = Hash::make('password123');
         $users = [
-            ['id' => 'u-admin', 'nip' => '19780412 200501 1 003', 'name' => 'I Gede Putu Arsana', 'email' => 'litbang@thb.id', 'role' => 'superadmin', 'org_id' => 'bag-litbang', 'position' => 'Kepala Bagian Litbang', 'active' => true, 'last_login' => '2026-03-11T08:12:00'],
-            ['id' => 'u-admin2', 'nip' => '19860923 201001 2 011', 'name' => 'Ni Luh Putu Ayu Lestari', 'email' => 'staf.litbang@thb.id', 'role' => 'superadmin', 'org_id' => 'bag-litbang', 'position' => 'Staf Litbang (Koordinator MR)', 'active' => true, 'last_login' => '2026-03-10T14:20:00'],
-            ['id' => 'u-dst', 'nip' => '19820605 200801 2 007', 'name' => 'Ni Made Sri Wahyuni', 'email' => 'distribusi@thb.id', 'role' => 'user', 'org_id' => 'bag-distribusi', 'position' => 'Kepala Bagian Distribusi', 'active' => true, 'last_login' => '2026-03-12T07:45:00'],
-            ['id' => 'u-keu', 'nip' => '19800114 200601 1 002', 'name' => 'Komang Adi Saputra', 'email' => 'keuangan@thb.id', 'role' => 'user', 'org_id' => 'bag-keu', 'position' => 'Kepala Bagian Keuangan', 'active' => true, 'last_login' => '2026-03-09T09:00:00'],
-            ['id' => 'u-prd', 'nip' => '19790218 200501 1 004', 'name' => 'Made Wira Dharma', 'email' => 'produksi@thb.id', 'role' => 'user', 'org_id' => 'bag-produksi', 'position' => 'Kepala Bagian Produksi', 'active' => true, 'last_login' => null],
-            ['id' => 'u-hbl', 'nip' => '19840730 200901 2 005', 'name' => 'Kadek Yuliani', 'email' => 'hublang@thb.id', 'role' => 'user', 'org_id' => 'bag-hublang', 'position' => 'Kepala Bagian Hubungan Langganan', 'active' => true, 'last_login' => null],
-            ['id' => 'u-umm', 'nip' => '19810309 200701 1 006', 'name' => 'Wayan Sudarsana', 'email' => 'umum@thb.id', 'role' => 'user', 'org_id' => 'bag-umum', 'position' => 'Kepala Bagian Umum', 'active' => true, 'last_login' => null],
-            ['id' => 'u-skp', 'nip' => '19850121 201001 2 008', 'name' => 'Putu Eka Pratiwi', 'email' => 'sekper@thb.id', 'role' => 'user', 'org_id' => 'bag-sekper', 'position' => 'Kepala Bagian Sekretariat Perusahaan', 'active' => true, 'last_login' => null],
-            ['id' => 'u-prt', 'nip' => '19830511 200801 1 009', 'name' => 'Gede Agus Mahendra', 'email' => 'perencana@thb.id', 'role' => 'user', 'org_id' => 'bag-perencana', 'position' => 'Kepala Bagian Perencana Teknik', 'active' => true, 'last_login' => null],
+            ['id' => 'u-admin', 'nip' => '', 'name' => 'Super Admin', 'email' => 'litbang@thb.id', 'role' => 'superadmin', 'org_id' => 'bag-litbang', 'position' => 'Koordinator Manajemen Risiko', 'active' => true, 'last_login' => '2026-03-11T08:12:00'],
+            ['id' => 'u-dst', 'nip' => '19820605 200801 2 007', 'name' => 'Ni Made Sri Wahyuni', 'email' => 'distribusi@thb.id', 'role' => 'user', 'org_id' => 'bag-distribusi', 'position' => 'Kepala Bidang Transmisi & Distribusi', 'active' => true, 'last_login' => '2026-03-12T07:45:00'],
+            ['id' => 'u-keu', 'nip' => '19800114 200601 1 002', 'name' => 'Komang Adi Saputra', 'email' => 'keuangan@thb.id', 'role' => 'user', 'org_id' => 'bag-keu', 'position' => 'Kepala Bidang Keuangan', 'active' => true, 'last_login' => '2026-03-09T09:00:00'],
+            ['id' => 'u-prd', 'nip' => '19790218 200501 1 004', 'name' => 'Made Wira Dharma', 'email' => 'produksi@thb.id', 'role' => 'user', 'org_id' => 'bag-produksi', 'position' => 'Kepala Bidang Produksi', 'active' => true, 'last_login' => null],
+            ['id' => 'u-hbl', 'nip' => '19840730 200901 2 005', 'name' => 'Kadek Yuliani', 'email' => 'hublang@thb.id', 'role' => 'user', 'org_id' => 'bag-hublang', 'position' => 'Kepala Bidang Hubungan Pelanggan', 'active' => true, 'last_login' => null],
+            ['id' => 'u-umm', 'nip' => '19810309 200701 1 006', 'name' => 'Wayan Sudarsana', 'email' => 'umum@thb.id', 'role' => 'user', 'org_id' => 'bag-umum', 'position' => 'Kepala Bidang Umum', 'active' => true, 'last_login' => null],
+            ['id' => 'u-skp', 'nip' => '19850121 201001 2 008', 'name' => 'Putu Eka Pratiwi', 'email' => 'sekper@thb.id', 'role' => 'user', 'org_id' => 'bag-sekper', 'position' => 'Sekretaris Perusahaan', 'active' => true, 'last_login' => null],
+            ['id' => 'u-prt', 'nip' => '19830511 200801 1 009', 'name' => 'Gede Agus Mahendra', 'email' => 'perencana@thb.id', 'role' => 'user', 'org_id' => 'bag-perencana', 'position' => 'Kepala Bidang Perencana Teknik', 'active' => true, 'last_login' => null],
             ['id' => 'u-srt', 'nip' => '19870827 201101 1 010', 'name' => 'Ketut Budiarta', 'email' => 'seririt@thb.id', 'role' => 'user', 'org_id' => 'cab-srt', 'position' => 'Kepala Cabang Seririt', 'active' => true, 'last_login' => null],
             ['id' => 'u-kbt', 'nip' => '19880315 201201 2 012', 'name' => 'Ni Wayan Sukerti', 'email' => 'kubutambahan@thb.id', 'role' => 'user', 'org_id' => 'cab-kbt', 'position' => 'Kepala Cabang Kubutambahan', 'active' => true, 'last_login' => null],
-            ['id' => 'u-spi', 'nip' => '19770903 200401 1 001', 'name' => 'I Nyoman Suarjana', 'email' => 'spi@thb.id', 'role' => 'user', 'org_id' => 'bag-spi', 'position' => 'Kepala Bagian SPI', 'active' => false, 'last_login' => null],
+            ['id' => 'u-spi', 'nip' => '19770903 200401 1 001', 'name' => 'I Nyoman Suarjana', 'email' => 'spi@thb.id', 'role' => 'user', 'org_id' => 'bag-spi', 'position' => 'Kepala SPI', 'active' => true, 'last_login' => null],
+            ['id' => 'u-ltb', 'nip' => '19780412 200501 1 003', 'name' => 'I Gede Putu Arsana', 'email' => 'divisi.litbang@thb.id', 'role' => 'user', 'org_id' => 'bag-litbang', 'position' => 'Kepala Penelitian & Pengembangan', 'active' => true, 'last_login' => null],
         ];
 
         foreach ($users as $user) {
@@ -189,7 +248,7 @@ class SimariSeeder extends Seeder
                 'owner' => $s['owner'],
                 'status' => 'aktif',
                 'controls' => [
-                    ['id' => "c-{$idx}-1", 'type' => 'SOP', 'description' => "SOP {$s['process']} yang berlaku", 'effectiveness' => 'Cukup Efektif'],
+                    ['id' => "c-{$idx}-1", 'type' => 'SOP', 'description' => "SOP {$s['process']} yang berlaku", 'effectiveness' => 'Efektif'],
                     ['id' => "c-{$idx}-2", 'type' => 'Monitoring Operasional', 'description' => 'Laporan harian dan rapat koordinasi mingguan', 'effectiveness' => ($idx % 2) ? 'Efektif' : 'Kurang Efektif'],
                 ],
                 'inherent' => $inherent,
@@ -245,6 +304,13 @@ class SimariSeeder extends Seeder
             }
             $count = ($i % 3 === 0) ? 2 : 1;
             for ($k = 0; $k < $count; $k++) {
+                $startMonth = ($i % 3) + 2;
+                $endMonth = ($i % 4) + 5;
+                $monthNames = [
+                    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+                ];
                 $rtp = [
                     'id' => 'rtp-' . ($i + 1) . '-' . ($k + 1),
                     'risk_id' => $r['id'],
@@ -253,10 +319,10 @@ class SimariSeeder extends Seeder
                         ? 'Penyusunan dan pelaksanaan program mitigasi untuk ' . mb_strtolower($r['event'])
                         : 'Penyiapan rencana kontinjensi dan komunikasi untuk ' . mb_strtolower($r['business_process']),
                     'output_indicator' => $k === 0 ? 'Dokumen program & laporan pelaksanaan' : 'SOP kontinjensi disahkan',
-                    'target' => $k === 0 ? '100% kegiatan terlaksana' : '1 dokumen',
+                    'target' => $monthNames[$startMonth] . ' - ' . $monthNames[$endMonth],
                     'pic' => $r['owner'],
-                    'start_date' => "{$r['year']}-0" . (($i % 3) + 2) . '-01',
-                    'end_date' => "{$r['year']}-0" . (($i % 4) + 5) . '-30',
+                    'start_date' => "{$r['year']}-0{$startMonth}-01",
+                    'end_date' => "{$r['year']}-0{$endMonth}-30",
                     'budget' => $k === 0 ? 'Rp' . (($i + 2) * 15) . '.000.000' : '-',
                     'expected_level' => 'Rendah',
                     'approval_ref' => 'ND/' . (100 + $i) . "/MR/{$r['year']}",
@@ -314,7 +380,7 @@ class SimariSeeder extends Seeder
                     'actual_result' => $rtp['status'] === 'Selesai' ? 'Kegiatan telah dilaksanakan sesuai rencana' : 'Pelaksanaan mencapai ±60% dari rencana',
                     'status' => $rtp['status'],
                     'obstacles' => $rtp['status'] === 'Terlambat' ? 'Pengadaan material mengalami keterlambatan dari penyedia' : '-',
-                    'effectiveness' => $rtp['status'] === 'Selesai' ? 'Efektif' : 'Belum Dinilai',
+                    'effectiveness' => $rtp['status'] === 'Selesai' ? 'Efektif' : 'Kurang Efektif',
                     'attachment_ids' => $i < 4 ? ['att-' . ($i + 1)] : [],
                     'by' => $rtp['pic'],
                 ]
@@ -461,12 +527,27 @@ class SimariSeeder extends Seeder
                 'org_id' => 'bag-distribusi',
                 'year' => 2026,
                 'owner' => 'Ni Made Sri Wahyuni',
-                'owner_position' => 'Kepala Bagian Distribusi',
-                'coordinator' => 'Gede Ariawan (Kepala Seksi Pemeliharaan Jaringan)',
+                'owner_position' => 'Kepala Bidang Transmisi & Distribusi',
+                'coordinator' => 'Gede Ariawan',
+                'coordinator_position' => 'Sub Bidang Transmisi & Distribusi',
+                'risk_appetite' => '10',
+                'strategic_items' => [
+                    ['id' => 'str-1', 'name' => 'Meningkatkan kontinuitas dan kualitas layanan air minum', 'unit' => 'Bidang Transmisi & Distribusi'],
+                ],
+                'business_process_items' => [
+                    ['id' => 'bp-1', 'name' => 'Distribusi air bersih', 'unit' => 'Sub Bidang Transmisi & Distribusi'],
+                    ['id' => 'bp-2', 'name' => 'Pengelolaan meter air pelanggan', 'unit' => 'Sub Bidang Meter Air'],
+                    ['id' => 'bp-3', 'name' => 'Pengendalian kehilangan air (NRW)', 'unit' => 'Sub Bidang Pengendalian Kehilangan Air'],
+                ],
+                'stakeholder_items' => [
+                    ['id' => 'sh-1', 'name' => 'Pelanggan', 'category' => 'Eksternal'],
+                    ['id' => 'sh-2', 'name' => 'Direksi dan Bagian Terkait', 'category' => 'Internal'],
+                    ['id' => 'sh-3', 'name' => 'Pemerintah Kabupaten Buleleng & Kontraktor', 'category' => 'Eksternal'],
+                ],
                 'scope' => 'Seluruh proses distribusi air bersih dari reservoir hingga sambungan pelanggan',
                 'strategic_objective' => 'Meningkatkan kontinuitas dan kualitas layanan air minum',
                 'program' => 'Program peremajaan pipa dan penurunan NRW',
-                'business_process' => 'Distribusi air bersih; Pemeliharaan jaringan; Pengendalian kehilangan air',
+                'business_process' => 'Distribusi air bersih; Pengelolaan meter air pelanggan; Pengendalian kehilangan air (NRW)',
                 'kpi' => 'Kontinuitas 24 jam ≥ 90%; NRW < 25%',
                 'internal_factors' => 'Usia pipa > 25 tahun di beberapa zona; keterbatasan teknisi',
                 'external_factors' => 'Pembangunan jalan oleh pihak ketiga; musim kemarau',

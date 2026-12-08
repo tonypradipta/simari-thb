@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { InfoRow, Panel } from '@/components/shared/page-header'
 import { FraudBadge, RiskLevelBadge, RtpStatusBadge } from '@/components/shared/badges'
-import { AssessmentEditor, AttachmentsPanel, ControlsEditor, EvaluationEditor, RcaEditor, RtpManager, useRiskEditable } from '@/components/risk/editors'
+import { AssessmentEditor, ControlsEditor, EvaluationEditor, RcaEditor, RtpManager, useRiskEditable } from '@/components/risk/editors'
 import { RiskForm } from '@/components/risk/risk-form'
 import { treatmentStatusOf } from '@/components/risk/risk-register-list'
 import { isFraud } from '@/lib/risk-engine'
@@ -15,7 +15,7 @@ import { useOrgName, useStore } from '@/lib/store'
 import { formatDate, formatDateTime } from '@/lib/format'
 
 export function RiskDetail({ id, mode }: { id: string; mode: 'unit' | 'company' }) {
-  const { risks, rtps, monitoring, ready, settings } = useStore()
+  const { risks, rtps, monitoring, ready } = useStore()
   const orgName = useOrgName()
   const risk = risks.find((r) => r.id === id)
   const [editing, setEditing] = useState(false)
@@ -76,7 +76,6 @@ export function RiskDetail({ id, mode }: { id: string; mode: 'unit' | 'company' 
             <TabsTrigger value="evaluasi">Evaluasi</TabsTrigger>
             <TabsTrigger value="rca">RCA</TabsTrigger>
             <TabsTrigger value="rtp">RTP & Monitoring</TabsTrigger>
-            <TabsTrigger value="lampiran">Lampiran</TabsTrigger>
           </TabsList>
         </div>
 
@@ -88,9 +87,10 @@ export function RiskDetail({ id, mode }: { id: string; mode: 'unit' | 'company' 
               <div className="grid gap-5 md:grid-cols-2">
                 <InfoRow label="Sasaran">{risk.objective}</InfoRow>
                 <InfoRow label="Proses bisnis">{risk.businessProcess}</InfoRow>
-                <InfoRow label="Penyebab">{risk.cause} <span className="text-muted-foreground">({risk.causeType})</span></InfoRow>
+                <InfoRow label="Penyebab (dari RCA)">{risk.cause || risk.rca?.rootCause || '-'} <span className="text-muted-foreground">({risk.causeType})</span></InfoRow>
                 <InfoRow label="Dampak">{risk.impactDesc}</InfoRow>
-                <InfoRow label="Pemangku kepentingan">{risk.stakeholders || '-'}</InfoRow>
+                <InfoRow label="Pihak yang terkena">{risk.stakeholders || '-'}</InfoRow>
+                <InfoRow label="Skenario fraud">{risk.fraudScenario || '-'}</InfoRow>
                 <InfoRow label="Status perlakuan"><RtpStatusBadge status={treatmentStatusOf(risk, rtps)} /></InfoRow>
                 <InfoRow label="Kejadian Semester I">{risk.occurrence.semester1} kali</InfoRow>
                 <InfoRow label="Kejadian Semester II">{risk.occurrence.semester2} kali</InfoRow>
@@ -103,7 +103,9 @@ export function RiskDetail({ id, mode }: { id: string; mode: 'unit' | 'company' 
         <TabsContent value="penilaian" className="flex flex-col gap-4">
           <AssessmentEditor risk={risk} stage="inheren" />
           <AssessmentEditor risk={risk} stage="residual" />
-          {settings.treatedAssessmentEnabled && <AssessmentEditor risk={risk} stage="perlakuan" />}
+          {!!risk.residual && ['Sedang', 'Tinggi', 'Sangat Tinggi'].includes(risk.residual.level) && (
+            <AssessmentEditor risk={risk} stage="perlakuan" />
+          )}
         </TabsContent>
 
         <TabsContent value="evaluasi"><EvaluationEditor risk={risk} /></TabsContent>
@@ -124,8 +126,6 @@ export function RiskDetail({ id, mode }: { id: string; mode: 'unit' | 'company' 
             </ul>
           </Panel>
         </TabsContent>
-
-        <TabsContent value="lampiran"><AttachmentsPanel risk={risk} /></TabsContent>
       </Tabs>
     </div>
   )

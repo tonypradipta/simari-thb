@@ -57,8 +57,7 @@ export const REPORTING_UNITS = [
 ]
 
 export const USERS: AppUser[] = [
-  { id: 'u-admin', nip: '19780412 200501 1 003', name: 'I Gede Putu Arsana', email: 'litbang@thb.id', role: 'superadmin', orgId: 'bag-litbang', position: 'Kepala Bagian Litbang', active: true, lastLogin: '2026-03-11T08:12:00' },
-  { id: 'u-admin2', nip: '19860923 201001 2 011', name: 'Ni Luh Putu Ayu Lestari', email: 'staf.litbang@thb.id', role: 'superadmin', orgId: 'bag-litbang', position: 'Staf Litbang (Koordinator MR)', active: true, lastLogin: '2026-03-10T14:20:00' },
+  { id: 'u-admin', nip: '', name: 'Super Admin', email: 'litbang@thb.id', role: 'superadmin', orgId: 'bag-litbang', position: 'Koordinator Manajemen Risiko', active: true, lastLogin: '2026-03-11T08:12:00' },
   { id: 'u-dst', nip: '19820605 200801 2 007', name: 'Ni Made Sri Wahyuni', email: 'distribusi@thb.id', role: 'user', orgId: 'bag-distribusi', position: 'Kepala Bagian Distribusi', active: true, lastLogin: '2026-03-12T07:45:00' },
   { id: 'u-keu', nip: '19800114 200601 1 002', name: 'Komang Adi Saputra', email: 'keuangan@thb.id', role: 'user', orgId: 'bag-keu', position: 'Kepala Bagian Keuangan', active: true, lastLogin: '2026-03-09T09:00:00' },
   { id: 'u-prd', nip: '19790218 200501 1 004', name: 'Made Wira Dharma', email: 'produksi@thb.id', role: 'user', orgId: 'bag-produksi', position: 'Kepala Bagian Produksi', active: true },
@@ -68,7 +67,8 @@ export const USERS: AppUser[] = [
   { id: 'u-prt', nip: '19830511 200801 1 009', name: 'Gede Agus Mahendra', email: 'perencana@thb.id', role: 'user', orgId: 'bag-perencana', position: 'Kepala Bagian Perencana Teknik', active: true },
   { id: 'u-srt', nip: '19870827 201101 1 010', name: 'Ketut Budiarta', email: 'seririt@thb.id', role: 'user', orgId: 'cab-srt', position: 'Kepala Cabang Seririt', active: true },
   { id: 'u-kbt', nip: '19880315 201201 2 012', name: 'Ni Wayan Sukerti', email: 'kubutambahan@thb.id', role: 'user', orgId: 'cab-kbt', position: 'Kepala Cabang Kubutambahan', active: true },
-  { id: 'u-spi', nip: '19770903 200401 1 001', name: 'I Nyoman Suarjana', email: 'spi@thb.id', role: 'user', orgId: 'bag-spi', position: 'Kepala Bagian SPI', active: false },
+  { id: 'u-spi', nip: '19770903 200401 1 001', name: 'I Nyoman Suarjana', email: 'spi@thb.id', role: 'user', orgId: 'bag-spi', position: 'Kepala SPI', active: true },
+  { id: 'u-ltb', nip: '19780412 200501 1 003', name: 'I Gede Putu Arsana', email: 'divisi.litbang@thb.id', role: 'user', orgId: 'bag-litbang', position: 'Kepala Penelitian & Pengembangan', active: true },
 ]
 
 export const PERIODS: Period[] = [
@@ -183,7 +183,7 @@ export function buildRisks(): Risk[] {
       owner: s.owner,
       status: 'aktif',
       controls: [
-        { id: `c-${idx}-1`, type: 'SOP', description: `SOP ${s.process} yang berlaku`, effectiveness: 'Cukup Efektif' },
+        { id: `c-${idx}-1`, type: 'SOP', description: `SOP ${s.process} yang berlaku`, effectiveness: 'Efektif' },
         { id: `c-${idx}-2`, type: 'Monitoring Operasional', description: 'Laporan harian dan rapat koordinasi mingguan', effectiveness: idx % 2 ? 'Efektif' : 'Kurang Efektif' },
       ],
       inherent,
@@ -234,6 +234,9 @@ export function buildRtps(risks: Risk[]): Rtp[] {
     }
     const count = i % 3 === 0 ? 2 : 1
     for (let k = 0; k < count; k++) {
+      const startMonth = (i % 3) + 2
+      const endMonth = (i % 4) + 5
+      const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
       list.push({
         id: `rtp-${i + 1}-${k + 1}`,
         riskId: r.id,
@@ -243,10 +246,10 @@ export function buildRtps(risks: Risk[]): Rtp[] {
             ? `Penyusunan dan pelaksanaan program mitigasi untuk ${r.event.toLowerCase()}`
             : `Penyiapan rencana kontinjensi dan komunikasi untuk ${r.businessProcess.toLowerCase()}`,
         outputIndicator: k === 0 ? 'Dokumen program & laporan pelaksanaan' : 'SOP kontinjensi disahkan',
-        target: k === 0 ? '100% kegiatan terlaksana' : '1 dokumen',
+        target: `${monthNames[startMonth - 1]} - ${monthNames[endMonth - 1]}`,
         pic: r.owner,
-        startDate: `${r.year}-0${(i % 3) + 2}-01`,
-        endDate: `${r.year}-0${(i % 4) + 5}-30`,
+        startDate: `${r.year}-0${startMonth}-01`,
+        endDate: `${r.year}-0${endMonth}-30`,
         budget: k === 0 ? `Rp${(i + 2) * 15}.000.000` : '-',
         expectedLevel: 'Rendah',
         approvalRef: `ND/${100 + i}/MR/${r.year}`,
@@ -268,7 +271,7 @@ export function buildMonitoring(rtps: Rtp[]): MonitoringEntry[] {
       actualResult: r.status === 'Selesai' ? 'Kegiatan telah dilaksanakan sesuai rencana' : 'Pelaksanaan mencapai ±60% dari rencana',
       status: r.status,
       obstacles: r.status === 'Terlambat' ? 'Pengadaan material mengalami keterlambatan dari penyedia' : '-',
-      effectiveness: r.status === 'Selesai' ? 'Efektif' : 'Belum Dinilai',
+      effectiveness: r.status === 'Selesai' ? 'Efektif' : 'Kurang Efektif',
       attachmentIds: i < 4 ? [`att-${i + 1}`] : [],
       by: r.pic,
     }))

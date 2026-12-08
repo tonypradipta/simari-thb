@@ -15,6 +15,7 @@ import type {
   RcaRecord,
   Risk,
   RiskContext,
+  RiskIncident,
   Rtp,
   SystemSettings,
   UnitReport,
@@ -84,6 +85,7 @@ export interface BootstrapPayload {
   risks: Risk[]
   rtps: Rtp[]
   monitoring: MonitoringEntry[]
+  incidents: RiskIncident[]
   attachments: Attachment[]
   reports: UnitReport[]
   consolidations: ConsolidationBatch[]
@@ -150,6 +152,14 @@ export const simariApi = {
   addMonitoring: (entry: MonitoringEntry) =>
     apiFetch<{ entry: MonitoringEntry; rtp: Rtp }>('/monitoring', { method: 'POST', body: JSON.stringify(entry) }),
 
+  saveIncident: (incident: Partial<RiskIncident> & { riskId: string }, isEdit: boolean) =>
+    apiFetch<{ incident: RiskIncident; risk: Risk }>(isEdit && incident.id ? `/incidents/${incident.id}` : '/incidents', {
+      method: isEdit && incident.id ? 'PUT' : 'POST',
+      body: JSON.stringify(incident),
+    }),
+  deleteIncident: (id: string) =>
+    apiFetch<{ ok: boolean; risk: Risk }>(`/incidents/${id}`, { method: 'DELETE' }),
+
   uploadAttachment: (file: File, riskId: string, rtpId: string, description: string) => {
     const form = new FormData()
     form.append('file', file)
@@ -179,11 +189,17 @@ export const simariApi = {
       method: 'PATCH',
       body: JSON.stringify(patch),
     }),
+  deleteReport: (reportId: string) =>
+    apiFetch<{ ok: boolean }>(`/reports/${reportId}`, { method: 'DELETE' }),
 
   createConsolidation: (year: number, orgIds: string[], riskCount: number) =>
     apiFetch<{ batch: ConsolidationBatch; reports: UnitReport[] }>('/consolidations', {
       method: 'POST',
       body: JSON.stringify({ year, orgIds, riskCount }),
+    }),
+  deleteConsolidation: (id: string) =>
+    apiFetch<{ ok: boolean; reports: UnitReport[] }>(`/consolidations/${id}`, {
+      method: 'DELETE',
     }),
 
   saveOrg: (org: Organization, isEdit: boolean) =>

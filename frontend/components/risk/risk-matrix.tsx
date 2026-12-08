@@ -20,16 +20,16 @@ export function RiskMatrix({
   const cols = [1, 2, 3, 4, 5]
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <div className="flex w-5 items-center justify-center">
-          <span className="-rotate-90 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Kemungkinan</span>
+      <div className="flex gap-1.5 sm:gap-2">
+        <div className="flex w-4 shrink-0 items-center justify-center sm:w-5">
+          <span className="-rotate-90 whitespace-nowrap text-[9px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[10px]">Kemungkinan</span>
         </div>
-        <div className="flex flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           {rows.map((l) => (
             <div key={l} className="flex gap-1">
-              <div className={cn('flex shrink-0 flex-col justify-center pr-1 text-right', compact ? 'w-6' : 'w-24')}>
+              <div className={cn('flex shrink-0 flex-col justify-center pr-1 text-right', compact ? 'w-6' : 'w-8 sm:w-24')}>
                 <span className="text-xs font-semibold text-foreground">{l}</span>
-                {!compact && <span className="truncate text-[10px] text-muted-foreground">{LIKELIHOOD_SCALE[l - 1].label}</span>}
+                {!compact && <span className="hidden truncate text-[10px] text-muted-foreground sm:block">{LIKELIHOOD_SCALE[l - 1].label}</span>}
               </div>
               {cols.map((i) => {
                 const score = RISK_MATRIX[l][i]
@@ -47,16 +47,16 @@ export function RiskMatrix({
                     aria-label={`Kemungkinan ${l}, Dampak ${i}, skor ${score}, ${classifyScore(score)}${counts ? `, ${count} risiko` : ''}`}
                     aria-pressed={interactive ? isSel : undefined}
                     className={cn(
-                      'relative flex flex-1 flex-col items-center justify-center rounded-md transition-all',
-                      compact ? 'h-9' : 'h-14',
+                      'relative flex flex-1 flex-col items-center justify-center rounded-md transition-all duration-200',
+                      compact ? 'h-9' : 'h-11 sm:h-14',
                       levelStyle(classifyScore(score)),
-                      interactive && 'cursor-pointer hover:brightness-110',
+                      interactive && 'cursor-pointer hover:scale-[1.03] hover:brightness-110 active:scale-95',
                       counts && count === 0 && !isHi && 'opacity-45',
                       (isSel || isHi) && 'z-10 ring-[3px] ring-navy ring-offset-2 ring-offset-card',
                     )}
                   >
                     <span className={cn('font-semibold tabular-nums', compact ? 'text-[11px]' : 'text-[10px] opacity-80')}>{score}</span>
-                    {counts && !compact && <span className="text-base font-bold leading-none tabular-nums">{count}</span>}
+                    {counts && !compact && <span className="text-sm font-bold leading-none tabular-nums sm:text-base">{count}</span>}
                     {counts && compact && count > 0 && (
                       <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-navy text-[9px] font-bold text-primary-foreground">{count}</span>
                     )}
@@ -66,15 +66,15 @@ export function RiskMatrix({
             </div>
           ))}
           <div className="flex gap-1">
-            <div className={cn('shrink-0', compact ? 'w-6' : 'w-24')} />
+            <div className={cn('shrink-0', compact ? 'w-6' : 'w-8 sm:w-24')} />
             {cols.map((i) => (
               <div key={i} className="flex flex-1 flex-col items-center text-center">
                 <span className="text-xs font-semibold text-foreground">{i}</span>
-                {!compact && <span className="text-[10px] leading-tight text-muted-foreground">{IMPACT_LABELS[i - 1]}</span>}
+                {!compact && <span className="hidden text-[10px] leading-tight text-muted-foreground sm:block">{IMPACT_LABELS[i - 1]}</span>}
               </div>
             ))}
           </div>
-          <p className="text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Dampak</p>
+          <p className="text-center text-[9px] font-semibold uppercase tracking-wider text-muted-foreground sm:text-[10px]">Dampak</p>
         </div>
       </div>
     </div>

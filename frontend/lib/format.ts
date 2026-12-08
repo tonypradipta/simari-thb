@@ -1,4 +1,53 @@
-const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+export const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+export const MONTH_OPTIONS = MONTHS.map((label, idx) => ({ value: String(idx + 1), label }))
+
+export function monthOfDate(value?: string, fallback = 1): number {
+  if (!value) return fallback
+  const match = /^(\d{4})-(\d{2})/.exec(value)
+  if (match) {
+    const m = Number(match[2])
+    if (m >= 1 && m <= 12) return m
+  }
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return fallback
+  return d.getMonth() + 1
+}
+
+export function datesForMonthRange(year: number, startMonth: number, endMonth: number) {
+  const sm = Math.min(12, Math.max(1, startMonth))
+  const em = Math.min(12, Math.max(sm, endMonth))
+  const lastDay = new Date(year, em, 0).getDate()
+  return {
+    startDate: `${year}-${String(sm).padStart(2, '0')}-01`,
+    endDate: `${year}-${String(em).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`,
+    label: sm === em ? MONTHS[sm - 1] : `${MONTHS[sm - 1]} - ${MONTHS[em - 1]}`,
+  }
+}
+
+export function formatMonthOnly(value?: string) {
+  if (!value) return '-'
+  const match = /^(\d{4})-(\d{2})/.exec(value)
+  if (match) {
+    const m = Number(match[2])
+    if (m >= 1 && m <= 12) return `${MONTHS[m - 1]} ${match[1]}`
+  }
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+}
+
+export function formatRtpMonths(target?: string, startDate?: string, endDate?: string) {
+  const raw = (target ?? '').trim()
+  const hasMonthName = MONTHS.some((m) => raw.toLowerCase().includes(m.toLowerCase()))
+  if (hasMonthName || raw.toLowerCase().includes('triwulan')) return raw
+  if (startDate || endDate) {
+    const sm = monthOfDate(startDate || endDate, 1)
+    const em = monthOfDate(endDate || startDate, sm)
+    return sm === em ? MONTHS[sm - 1] : `${MONTHS[sm - 1]} - ${MONTHS[em - 1]}`
+  }
+  return raw || '-'
+}
 
 export function formatDate(value?: string) {
   if (!value) return '-'

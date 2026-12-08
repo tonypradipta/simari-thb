@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BootstrapController;
 use App\Http\Controllers\Api\ConsolidationController;
 use App\Http\Controllers\Api\ContextController;
+use App\Http\Controllers\Api\IncidentController;
 use App\Http\Controllers\Api\MonitoringController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RiskController;
@@ -54,9 +55,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/rtps/{id}', [RtpController::class, 'update']);
     Route::delete('/rtps/{id}', [RtpController::class, 'destroy']);
 
-    // Monitoring
+    // Monitoring & Risk Incidents
     Route::get('/monitoring', [MonitoringController::class, 'index']);
     Route::post('/monitoring', [MonitoringController::class, 'store']);
+    Route::get('/incidents', [IncidentController::class, 'index']);
+    Route::post('/incidents', [IncidentController::class, 'store']);
+    Route::put('/incidents/{id}', [IncidentController::class, 'update']);
+    Route::delete('/incidents/{id}', [IncidentController::class, 'destroy']);
 
     // Attachments
     Route::get('/attachments', [AttachmentController::class, 'index']);
@@ -72,10 +77,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/reports/submit', [ReportController::class, 'submit']);
     Route::post('/reports/{id}/review', [ReportController::class, 'review']);
     Route::patch('/reports/{id}', [ReportController::class, 'update']);
+    Route::delete('/reports/{id}', [ReportController::class, 'destroy']);
 
     // Consolidations
     Route::get('/consolidations', [ConsolidationController::class, 'index']);
     Route::post('/consolidations', [ConsolidationController::class, 'store']);
+    Route::delete('/consolidations/{id}', [ConsolidationController::class, 'destroy']);
 
     // Admin & Governance
     Route::post('/organizations', [AdminController::class, 'saveOrg']);

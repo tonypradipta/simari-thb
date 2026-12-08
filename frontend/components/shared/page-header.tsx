@@ -6,8 +6,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
       <div className="flex flex-col gap-1">
-        <h1 className="text-balance text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-        {description && <p className="text-pretty text-sm leading-relaxed text-muted-foreground">{description}</p>}
+        <h1 className="text-balance text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
+        {description && <p className="text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -16,17 +16,17 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Panel({ title, description, actions, children, className, bodyClassName }: { title?: ReactNode; description?: string; actions?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string }) {
   return (
-    <section className={cn('flex flex-col rounded-xl border bg-card shadow-[0_1px_2px_rgba(16,45,80,0.04)]', className)}>
+    <section className={cn('animate-card-enter flex flex-col rounded-xl border bg-card shadow-[0_1px_2px_rgba(16,45,80,0.04)] transition-shadow duration-200', className)}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-2 border-b px-5 py-3.5">
-          <div className="flex flex-col gap-0.5">
+        <header className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             {title && <h2 className="text-sm font-semibold text-foreground">{title}</h2>}
             {description && <p className="text-xs text-muted-foreground">{description}</p>}
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={cn('p-5', bodyClassName)}>{children}</div>
+      <div className={cn('p-4 sm:p-5', bodyClassName)}>{children}</div>
     </section>
   )
 }
@@ -35,26 +35,26 @@ export function StatCard({ label, value, hint, icon: Icon, tone = 'default', cla
   const dot: Record<string, string> = { st: 'bg-risk-st', t: 'bg-risk-t', s: 'bg-risk-s', r: 'bg-risk-r', sr: 'bg-risk-sr' }
   if (tone === 'brand') {
     return (
-      <div className={cn('flex flex-col gap-3 rounded-xl bg-brand-gradient p-4 text-primary-foreground shadow-sm', className)}>
+      <div className={cn('card-interactive flex flex-col gap-2.5 rounded-xl bg-brand-gradient p-3.5 text-primary-foreground shadow-sm sm:gap-3 sm:p-4', className)}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-primary-foreground/80">{label}</span>
-          {Icon && <Icon className="size-4 text-sky" aria-hidden />}
+          {Icon && <Icon className="size-4 shrink-0 text-sky" aria-hidden />}
         </div>
-        <span className="text-2xl font-semibold tabular-nums">{value}</span>
+        <span className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</span>
         {hint && <span className="text-[11px] text-primary-foreground/70">{hint}</span>}
       </div>
     )
   }
   return (
-    <div className={cn('flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-[0_1px_2px_rgba(16,45,80,0.04)]', className)}>
+    <div className={cn('card-interactive flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 shadow-[0_1px_2px_rgba(16,45,80,0.04)] sm:gap-3 sm:p-4', className)}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          {dot[tone] && <span aria-hidden className={cn('size-2 rounded-full', dot[tone])} />}
-          {label}
+          {dot[tone] && <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot[tone])} />}
+          <span className="truncate">{label}</span>
         </span>
-        {Icon && <Icon className="size-4 text-brand-2" aria-hidden />}
+        {Icon && <Icon className="size-4 shrink-0 text-brand-2" aria-hidden />}
       </div>
-      <span className="text-2xl font-semibold tabular-nums text-foreground">{value}</span>
+      <span className="text-xl font-semibold tabular-nums text-foreground sm:text-2xl">{value}</span>
       {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
     </div>
   )
@@ -62,7 +62,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = 'default', cla
 
 export function EmptyState({ icon: Icon, title, description, action }: { icon: LucideIcon; title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-card/60 px-6 py-12 text-center">
+    <div className="animate-card-enter flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-card/60 px-6 py-10 text-center sm:py-12">
       <span className="flex size-11 items-center justify-center rounded-full bg-accent text-brand">
         <Icon className="size-5" aria-hidden />
       </span>

@@ -125,8 +125,11 @@
     scrollbar-width: thin;
     scrollbar-color: #287db8 #eaf4fc;
   }
+  html,
   body {
     @apply bg-background text-foreground font-sans;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: rgba(29, 95, 145, 0.12);
   }
   ::-webkit-scrollbar {
     width: 9px;
@@ -146,6 +149,113 @@
   }
 }
 
+/* --- SIMARI THB Motion & Mobile Utility System --- */
+@keyframes simariFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes simariScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes simariSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes simariPulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(211, 47, 47, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(211, 47, 47, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(211, 47, 47, 0);
+  }
+}
+
+@utility animate-page-enter {
+  animation: simariFadeUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-card-enter {
+  animation: simariScaleIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-slide-up {
+  animation: simariSlideUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-pulse-ring {
+  animation: simariPulseRing 2.2s infinite;
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.animate-stagger > * {
+  animation: simariFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.animate-stagger > *:nth-child(2) { animation-delay: 55ms; }
+.animate-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.animate-stagger > *:nth-child(4) { animation-delay: 125ms; }
+.animate-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.animate-stagger > *:nth-child(6) { animation-delay: 195ms; }
+.animate-stagger > *:nth-child(n+7) { animation-delay: 220ms; }
+
+.card-interactive {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease;
+}
+@media (hover: hover) {
+  .card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px -10px rgba(16, 45, 80, 0.14);
+  }
+}
+.card-interactive:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @media print {
   @page {
     size: A4 landscape;
@@ -154,8 +264,10 @@
   .no-print {
     display: none !important;
   }
+  html,
   body {
     background: #ffffff;
+    overflow: visible !important;
   }
   .print-area {
     box-shadow: none !important;

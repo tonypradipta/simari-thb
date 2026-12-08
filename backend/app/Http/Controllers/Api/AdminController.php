@@ -105,7 +105,7 @@ class AdminController extends Controller
         $validated = $request->validate([
             'id' => ['nullable', 'string', 'max:64'],
             'nip' => ['nullable', 'string', 'max:64'],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($userId, 'id')],
             'password' => ['nullable', 'string', 'min:6'],
             'role' => ['required', 'in:user,superadmin'],
@@ -114,11 +114,18 @@ class AdminController extends Controller
             'active' => ['required', 'boolean'],
         ]);
 
+        if ($validated['role'] === 'superadmin' && User::where('role', 'superadmin')->where('id', '!=', $userId)->exists()) {
+            return response()->json(['message' => 'Akun Super Admin hanya diperbolehkan satu akun.'], 422);
+        }
+        if ($validated['role'] !== 'superadmin' && trim((string) ($validated['name'] ?? '')) === '') {
+            return response()->json(['message' => 'Nama lengkap wajib diisi untuk User Divisi.'], 422);
+        }
+
         $prev = User::find($userId);
 
         $payload = [
-            'nip' => $validated['nip'] ?? '',
-            'name' => $validated['name'],
+            'nip' => $validated['role'] === 'superadmin' ? '' : ($validated['nip'] ?? ''),
+            'name' => $validated['role'] === 'superadmin' ? 'Super Admin' : trim((string) $validated['name']),
             'email' => $validated['email'],
             'role' => $validated['role'],
             'org_id' => $validated['orgId'],
@@ -155,6 +162,9 @@ class AdminController extends Controller
         }
 
         $target = User::findOrFail($id);
+        if ($target->role === 'superadmin') {
+            return response()->json(['message' => 'Akun Super Admin utama tidak dapat dihapus.'], 422);
+        }
         $name = $target->name;
         $email = $target->email;
         $target->tokens()->delete();

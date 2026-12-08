@@ -64,8 +64,13 @@ export function UsersView() {
 
   const submit = async () => {
     if (!form) return
-    if (!form.name.trim() || !/^\S+@\S+\.\S+$/.test(form.email.trim()) || !form.orgId) {
-      setError('Nama, email valid, dan divisi wajib diisi.')
+    const isSuperAdmin = form.role === 'superadmin'
+    if ((!isSuperAdmin && !form.name.trim()) || !/^\S+@\S+\.\S+$/.test(form.email.trim()) || !form.orgId) {
+      setError(isSuperAdmin ? 'Email valid dan divisi wajib diisi.' : 'Nama, email valid, dan divisi wajib diisi.')
+      return
+    }
+    if (isSuperAdmin && users.some((u) => u.role === 'superadmin' && u.id !== form.id)) {
+      setError('Akun Super Admin hanya diperbolehkan satu akun.')
       return
     }
     if (form.password && form.password.length < 6) {
@@ -77,8 +82,8 @@ export function UsersView() {
     try {
       await saveUser({
         id: form.id || uid('u'),
-        nip: form.nip.trim(),
-        name: form.name.trim(),
+        nip: isSuperAdmin ? '' : form.nip.trim(),
+        name: isSuperAdmin ? 'Super Admin' : form.name.trim(),
         email: form.email.trim(),
         role: form.role,
         orgId: form.orgId,
@@ -99,13 +104,19 @@ export function UsersView() {
     {
       key: 'name',
       header: 'Pengguna',
-      sortValue: (u) => u.name,
-      cell: (u) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="font-medium text-foreground">{u.name}</span>
-          <span className="text-[11px] text-muted-foreground">{u.email} · NIP {u.nip || '-'}</span>
-        </div>
-      ),
+      sortValue: (u) => (u.role === 'superadmin' ? 'Super Admin' : u.name),
+      cell: (u) =>
+        u.role === 'superadmin' ? (
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground">Super Admin</span>
+            <span className="text-[11px] text-muted-foreground">{u.email}</span>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-0.5">
+            <span className="font-medium text-foreground">{u.name}</span>
+            <span className="text-[11px] text-muted-foreground">{u.email} · NIP {u.nip || '-'}</span>
+          </div>
+        ),
     },
     {
       key: 'position',
@@ -180,9 +191,9 @@ export function UsersView() {
           <Button
             variant="ghost"
             size="icon-sm"
-            disabled={u.id === currentUser?.id}
+            disabled={u.id === currentUser?.id || u.role === 'superadmin'}
             className="text-destructive hover:text-destructive"
-            aria-label={`Hapus ${u.name}`}
+            aria-label={`Hapus ${u.role === 'superadmin' ? 'Super Admin' : u.name}`}
             onClick={(e) => {
               e.stopPropagation()
               setConfirmDelete(u)
@@ -271,15 +282,19 @@ export function UsersView() {
           </DialogHeader>
           {form && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Nama Lengkap" htmlFor="u-name" required className="sm:col-span-2">
-                <Input id="u-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              </Field>
-              <Field label="Email" htmlFor="u-email" required>
+              {form.role !== 'superadmin' && (
+                <Field label="Nama Lengkap" htmlFor="u-name" required className="sm:col-span-2">
+                  <Input id="u-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                </Field>
+              )}
+              <Field label="Email" htmlFor="u-email" required className={form.role === 'superadmin' ? 'sm:col-span-2' : undefined}>
                 <Input id="u-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="divisi@thb.id" />
               </Field>
-              <Field label="NIP" htmlFor="u-nip">
-                <Input id="u-nip" value={form.nip} onChange={(e) => setForm({ ...form, nip: e.target.value })} />
-              </Field>
+              {form.role !== 'superadmin' && (
+                <Field label="NIP" htmlFor="u-nip">
+                  <Input id="u-nip" value={form.nip} onChange={(e) => setForm({ ...form, nip: e.target.value })} />
+                </Field>
+              )}
               <Field label="Peran" htmlFor="u-role" required>
                 <SimpleSelect
                   id="u-role"
@@ -287,7 +302,9 @@ export function UsersView() {
                   onChange={(v) => setForm({ ...form, role: v as Role })}
                   options={[
                     { value: 'user', label: 'User Divisi' },
-                    { value: 'superadmin', label: 'Super Admin' },
+                    ...(form.role === 'superadmin' || adminCount === 0
+                      ? [{ value: 'superadmin', label: 'Super Admin' }]
+                      : []),
                   ]}
                 />
               </Field>
@@ -296,7 +313,9 @@ export function UsersView() {
                   id="u-org"
                   value={form.orgId}
                   onChange={(v) => setForm({ ...form, orgId: v })}
-                  options={orgs.map((o) => ({ value: o.id, label: `${o.code} – ${o.name}` }))}
+                  options={orgs
+                    .filter((o) => o.active && o.isReportingUnit)
+                    .map((o) => ({ value: o.id, label: `${o.code} – ${o.name}` }))}
                 />
               </Field>
               <Field label="Jabatan" htmlFor="u-pos" className="sm:col-span-2">

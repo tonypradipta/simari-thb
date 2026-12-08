@@ -152,7 +152,7 @@ export function RiskMapView({ mode }: { mode: 'unit' | 'company' }) {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard tone="st" label="Sangat Tinggi" value={byLevel[0].count} />
         <StatCard tone="t" label="Tinggi" value={byLevel[1].count} />
         <StatCard tone="s" label="Sedang" value={byLevel[2].count} />
@@ -161,11 +161,11 @@ export function RiskMapView({ mode }: { mode: 'unit' | 'company' }) {
         <StatCard label="Belum Dinilai" value={unassessedCount} icon={Grid3x3} hint={`Dari ${filteredRisks.length} risiko`} />
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3.5">
+      <div className="grid grid-cols-1 gap-2 rounded-xl border bg-card p-3.5 sm:flex sm:flex-wrap sm:items-center">
         <SimpleSelect
           size="sm"
           ariaLabel="Pilih tahap penilaian"
-          className="w-64"
+          className="w-full sm:w-64"
           value={stage}
           onChange={(v) => {
             setStage(v as MatrixStage)
@@ -177,7 +177,7 @@ export function RiskMapView({ mode }: { mode: 'unit' | 'company' }) {
           <SimpleSelect
             size="sm"
             ariaLabel="Filter divisi"
-            className="w-52"
+            className="w-full sm:w-52"
             value={unit}
             onChange={(v) => {
               setUnit(v)
@@ -189,7 +189,7 @@ export function RiskMapView({ mode }: { mode: 'unit' | 'company' }) {
         <SimpleSelect
           size="sm"
           ariaLabel="Filter kategori"
-          className="w-48"
+          className="w-full sm:w-48"
           value={category}
           onChange={(v) => {
             setCategory(v)
@@ -198,7 +198,7 @@ export function RiskMapView({ mode }: { mode: 'unit' | 'company' }) {
           options={[{ value: 'all', label: 'Semua kategori' }, ...RISK_CATEGORIES]}
         />
         {selectedCell && (
-          <Button variant="ghost" size="sm" onClick={() => setSelectedCell(null)} className="ml-auto">
+          <Button variant="ghost" size="sm" onClick={() => setSelectedCell(null)} className="sm:ml-auto">
             <X /> Reset pilihan sel
           </Button>
         )}

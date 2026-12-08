@@ -84,11 +84,15 @@ export interface Assessment {
   fgd?: FgdSession
 }
 
+export type ControlTarget = 'Kemungkinan' | 'Dampak'
+export type ControlEffectiveness = 'Efektif' | 'Kurang Efektif'
+
 export interface ExistingControl {
   id: string
   type: 'SOP' | 'Pengawasan Internal' | 'Reviu Berkala' | 'Kontrol Regulasi' | 'Monitoring Operasional' | 'Preventif' | 'Korektif'
+  target?: ControlTarget
   description: string
-  effectiveness: 'Efektif' | 'Cukup Efektif' | 'Kurang Efektif' | 'Belum Dinilai'
+  effectiveness: ControlEffectiveness
 }
 
 export type EscalationDecision =
@@ -133,6 +137,7 @@ export interface Risk {
   impactDesc: string
   stakeholders: string
   fraudIndicator: boolean
+  fraudScenario?: string
   owner: string
   status: 'draft' | 'aktif' | 'arsip'
   controls: ExistingControl[]
@@ -193,7 +198,7 @@ export interface MonitoringEntry {
   actualResult: string
   status: RtpStatus
   obstacles: string
-  effectiveness: 'Efektif' | 'Cukup Efektif' | 'Kurang Efektif' | 'Belum Dinilai'
+  effectiveness: ControlEffectiveness
   attachmentIds: string[]
   by: string
 }
@@ -262,12 +267,25 @@ export interface AppNotification {
   audience: { role: Role; orgId?: string }
 }
 
+export interface ContextUnitItem {
+  id: string
+  name: string
+  unit: string
+}
+
+export interface ContextStakeholderItem {
+  id: string
+  name: string
+  category: string
+}
+
 export interface RiskContext {
   orgId: string
   year: number
   owner: string
   ownerPosition: string
   coordinator: string
+  coordinatorPosition?: string
   scope: string
   strategicObjective: string
   program: string
@@ -279,6 +297,10 @@ export interface RiskContext {
   regulations: string
   policies: string
   sopRefs: string
+  riskAppetite?: string
+  strategicItems?: ContextUnitItem[]
+  businessProcessItems?: ContextUnitItem[]
+  stakeholderItems?: ContextStakeholderItem[]
   status: 'draft' | 'diajukan'
   updatedAt: string
 }
@@ -292,6 +314,25 @@ export interface MasterVersion {
   status: 'Berlaku' | 'Draft' | 'Tidak Berlaku'
   description: string
   editor: string
+}
+
+export type Triwulan = 'I' | 'II' | 'III' | 'IV'
+
+export interface RiskIncident {
+  id: string
+  riskId: string
+  orgId: string
+  year: number
+  triwulan: Triwulan
+  incidentName: string
+  isNihil: boolean
+  incidentDate: string
+  location: string
+  probabilityScore: number
+  probabilityNote?: string
+  impactScore: number
+  trigger: string
+  by: string
 }
 
 export interface SystemSettings {

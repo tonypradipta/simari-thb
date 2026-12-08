@@ -1,12 +1,5 @@
-import { Suspense } from 'react'
-import { RtpPage } from '@/components/risk/module-pages'
-
-export const metadata = { title: 'Rencana Perlakuan Risiko' }
+import { redirect } from 'next/navigation'
 
 export default function Page() {
-  return (
-    <Suspense>
-      <RtpPage />
-    </Suspense>
-  )
+  redirect('/unit/evaluasi')
 }

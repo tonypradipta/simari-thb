@@ -20,6 +20,7 @@ import type {
   ReportStatus,
   Risk,
   RiskContext,
+  RiskIncident,
   Rtp,
   SystemSettings,
   UnitReport,
@@ -32,6 +33,7 @@ interface DataState {
   risks: Risk[]
   rtps: Rtp[]
   monitoring: MonitoringEntry[]
+  incidents: RiskIncident[]
   attachments: Attachment[]
   reports: UnitReport[]
   consolidations: ConsolidationBatch[]
@@ -49,6 +51,7 @@ const emptyData: DataState = {
   risks: [],
   rtps: [],
   monitoring: [],
+  incidents: [],
   attachments: [],
   reports: [],
   consolidations: [],
@@ -97,13 +100,17 @@ interface StoreValue extends DataState {
   saveRtp: (rtp: Rtp) => Promise<{ ok: boolean; message?: string }>
   deleteRtp: (id: string) => Promise<{ ok: boolean; message?: string }>
   addMonitoring: (entry: MonitoringEntry) => Promise<void>
+  saveIncident: (incident: Partial<RiskIncident> & { riskId: string }, isEdit?: boolean) => Promise<RiskIncident>
+  deleteIncident: (id: string) => Promise<void>
   uploadAttachment: (file: File, riskId: string, rtpId: string, description: string) => Promise<Attachment>
   deleteAttachment: (id: string) => Promise<void>
   saveContext: (ctx: RiskContext) => Promise<void>
   submitReport: (orgId: string, year: number) => Promise<{ ok: boolean; message?: string }>
   reviewReport: (reportId: string, action: ReviewAction, note: string) => Promise<void>
   updateReportReview: (reportId: string, patch: Partial<UnitReport>) => Promise<void>
+  deleteReport: (reportId: string) => Promise<void>
   createConsolidation: (year: number, orgIds: string[], riskCount: number) => Promise<ConsolidationBatch>
+  deleteConsolidation: (id: string) => Promise<void>
   saveOrg: (o: Organization) => Promise<void>
   deleteOrg: (id: string) => Promise<void>
   saveUser: (u: AppUser & { password?: string }) => Promise<void>
@@ -150,6 +157,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       risks: payload.risks,
       rtps: payload.rtps,
       monitoring: payload.monitoring,
+      incidents: payload.incidents ?? [],
       attachments: payload.attachments,
       reports: payload.reports,
       consolidations: payload.consolidations,
@@ -405,6 +413,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
+  const saveIncident = useCallback(
+    async (incident: Partial<RiskIncident> & { riskId: string }, isEdit = false) => {
+      const res = await simariApi.saveIncident(incident, isEdit)
+      setData((d) => {
+        const exists = d.incidents.some((x) => x.id === res.incident.id)
+        return {
+          ...d,
+          incidents: exists
+            ? d.incidents.map((x) => (x.id === res.incident.id ? res.incident : x))
+            : [res.incident, ...d.incidents],
+          risks: d.risks.map((r) => (r.id === res.risk.id ? res.risk : r)),
+        }
+      })
+      return res.incident
+    },
+    [],
+  )
+
+  const deleteIncident = useCallback(async (id: string) => {
+    const res = await simariApi.deleteIncident(id)
+    setData((d) => ({
+      ...d,
+      incidents: d.incidents.filter((x) => x.id !== id),
+      risks: d.risks.map((r) => (r.id === res.risk.id ? res.risk : r)),
+    }))
+  }, [])
+
   const uploadAttachment = useCallback(async (file: File, riskId: string, rtpId: string, description: string) => {
     const res = await simariApi.uploadAttachment(file, riskId, rtpId, description)
     setData((d) => ({ ...d, attachments: [res.attachment, ...d.attachments] }))
@@ -464,6 +499,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
+  const deleteReport = useCallback(async (reportId: string) => {
+    await simariApi.deleteReport(reportId)
+    setData((d) => ({
+      ...d,
+      reports: d.reports.filter((r) => r.id !== reportId),
+    }))
+  }, [])
+
   const createConsolidation = useCallback(async (y: number, orgIds: string[], riskCount: number) => {
     const res = await simariApi.createConsolidation(y, orgIds, riskCount)
     setData((d) => ({
@@ -472,6 +515,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       reports: d.reports.map((r) => res.reports.find((u) => u.id === r.id) ?? r),
     }))
     return res.batch
+  }, [])
+
+  const deleteConsolidation = useCallback(async (id: string) => {
+    const res = await simariApi.deleteConsolidation(id)
+    setData((d) => ({
+      ...d,
+      consolidations: d.consolidations.filter((c) => c.id !== id),
+      reports: d.reports.map((r) => res.reports.find((u) => u.id === r.id) ?? r),
+    }))
   }, [])
 
   const saveOrg = useCallback(
@@ -602,13 +654,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveRtp,
     deleteRtp,
     addMonitoring,
+    saveIncident,
+    deleteIncident,
     uploadAttachment,
     deleteAttachment,
     saveContext,
     submitReport,
     reviewReport,
     updateReportReview,
+    deleteReport,
     createConsolidation,
+    deleteConsolidation,
     saveOrg,
     deleteOrg,
     saveUser,

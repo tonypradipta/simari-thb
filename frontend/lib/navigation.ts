@@ -7,7 +7,6 @@ import {
   Database,
   FileStack,
   FileText,
-  FolderOpen,
   GitMerge,
   Grid3x3,
   History,
@@ -17,7 +16,6 @@ import {
   Scale,
   Search,
   Settings,
-  ShieldCheck,
   Target,
   UserCircle,
   Users,
@@ -50,7 +48,6 @@ export const USER_NAV: NavGroup[] = [
   {
     label: 'Perlakuan & Pemantauan',
     items: [
-      { label: 'Rencana Perlakuan Risiko', href: '/unit/rtp', icon: ShieldCheck },
       { label: 'Monitoring Pengendalian', href: '/unit/monitoring', icon: Activity },
       { label: 'Peta Risiko', href: '/unit/peta-risiko', icon: Grid3x3 },
     ],
@@ -88,7 +85,6 @@ export const ADMIN_NAV: NavGroup[] = [
     label: 'Pelaporan & Tata Kelola',
     items: [
       { label: 'Konsolidasi Laporan', href: '/admin/konsolidasi', icon: GitMerge },
-      { label: 'Manajemen Dokumen', href: '/admin/dokumen', icon: FolderOpen },
       { label: 'Audit Trail', href: '/admin/audit-trail', icon: History },
       { label: 'Pengaturan Sistem', href: '/admin/pengaturan', icon: Settings },
     ],

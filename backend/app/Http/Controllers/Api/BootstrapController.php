@@ -13,6 +13,7 @@ use App\Models\Organization;
 use App\Models\Period;
 use App\Models\Risk;
 use App\Models\RiskContext;
+use App\Models\RiskIncident;
 use App\Models\Rtp;
 use App\Models\SystemSetting;
 use App\Models\UnitReport;
@@ -36,6 +37,7 @@ class BootstrapController extends Controller
             $risks = Risk::orderByDesc('created_at_iso')->get();
             $rtps = Rtp::all();
             $monitoring = MonitoringEntry::orderByDesc('report_date')->get();
+            $incidents = RiskIncident::orderByDesc('incident_date')->orderByDesc('created_at')->get();
             $attachments = Attachment::orderByDesc('uploaded_at')->get();
             $reports = UnitReport::all();
             $contexts = RiskContext::all();
@@ -46,6 +48,7 @@ class BootstrapController extends Controller
             $rtps = Rtp::whereIn('risk_id', $riskIds)->get();
             $rtpIds = $rtps->pluck('id')->all();
             $monitoring = MonitoringEntry::whereIn('rtp_id', $rtpIds)->orderByDesc('report_date')->get();
+            $incidents = RiskIncident::whereIn('org_id', $scopeOrgIds)->orderByDesc('incident_date')->orderByDesc('created_at')->get();
             $attachments = Attachment::whereIn('org_id', $scopeOrgIds)->orderByDesc('uploaded_at')->get();
             $userOrg = $orgs->firstWhere('id', $user->org_id);
             $reportOrgIds = array_values(array_unique(array_filter([$user->org_id, $userOrg?->parent_id, ...$scopeOrgIds])));
@@ -85,6 +88,7 @@ class BootstrapController extends Controller
             'risks' => $risks->map->toFrontendArray()->values(),
             'rtps' => $rtps->map->toFrontendArray()->values(),
             'monitoring' => $monitoring->map->toFrontendArray()->values(),
+            'incidents' => $incidents->map->toFrontendArray()->values(),
             'attachments' => $attachments->map->toFrontendArray()->values(),
             'reports' => $reports->map->toFrontendArray()->values(),
             'consolidations' => ConsolidationBatch::orderByDesc('generated_at')->get()->map->toFrontendArray()->values(),

@@ -236,7 +236,7 @@ export function DocumentsView() {
               />
             </Field>
             <Field label="Keterangan" htmlFor="doc-desc">
-              <Input id="doc-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="mis. Berita acara pelaksanaan" />
+              <Input id="doc-desc" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Masukkan keterangan dokumen" />
             </Field>
             <Field label="Berkas" htmlFor="doc-file" required hint={`PDF, PNG, JPG, XLSX, DOCX · maks ${settings.maxUploadMb} MB`}>
               <Input id="doc-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

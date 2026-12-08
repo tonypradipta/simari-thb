@@ -1,7 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
-import { Database, Loader2, Plus, Save } from 'lucide-react'
+import { Building2, Database, ExternalLink, Loader2, Plus, Save } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -41,7 +42,7 @@ const MASTER_KEYS = [
 ]
 
 export function MasterDataView() {
-  const { ready, user, masterVersions, addMasterVersion } = useStore()
+  const { ready, user, orgs, masterVersions, addMasterVersion } = useStore()
 
   const [selectedCategory, setSelectedCategory] = useState<RiskCategory>(RISK_CATEGORIES[0])
   const [form, setForm] = useState<MasterVersion | null>(null)
@@ -160,17 +161,19 @@ export function MasterDataView() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-5">
         <StatCard tone="brand" label="Versi Tersimpan" value={masterVersions.length} icon={Database} />
         <StatCard label="Versi Berlaku" value={activeCount} />
         <StatCard label="Kategori Risiko" value={RISK_CATEGORIES.length} />
         <StatCard label="Strategi Perlakuan" value={TREATMENT_STRATEGIES.length} />
+        <StatCard label="Unit Organisasi" value={orgs.filter((o) => o.active).length} icon={Building2} hint="Direktorat, Bidang & Sub Bidang" />
       </div>
 
       <Tabs defaultValue="versions" className="gap-4">
-        <div className="overflow-x-auto">
+        <div className="no-scrollbar overflow-x-auto">
           <TabsList>
             <TabsTrigger value="versions">Riwayat Versi ({masterVersions.length})</TabsTrigger>
+            <TabsTrigger value="orgs">Struktur Organisasi ({orgs.length})</TabsTrigger>
             <TabsTrigger value="matrix">Matriks 5×5 & Kemungkinan</TabsTrigger>
             <TabsTrigger value="criteria">Kategori & Kriteria Dampak</TabsTrigger>
             <TabsTrigger value="appetite">Selera Risiko & Strategi</TabsTrigger>
@@ -185,6 +188,57 @@ export function MasterDataView() {
               emptyTitle="Belum ada catatan versi master"
               emptyDescription="Tambahkan versi master data baru untuk mencatat pembaruan pedoman manajemen risiko."
             />
+          </Panel>
+        </TabsContent>
+
+        <TabsContent value="orgs">
+          <Panel
+            title="Struktur Organisasi PDAM Tirta Hita Buleleng"
+            description="Master data Direksi, Bidang/Satuan, Cabang, dan Sub Bidang"
+            actions={
+              <Button variant="outline" size="sm" render={<Link href="/admin/organisasi" />}>
+                Kelola Organisasi <ExternalLink />
+              </Button>
+            }
+          >
+            <div className="grid gap-3 md:grid-cols-2">
+              {orgs
+                .filter((o) => o.type === 'bagian' || o.type === 'cabang')
+                .map((parent) => {
+                  const children = orgs.filter((c) => c.parentId === parent.id && c.type === 'seksi')
+                  const parentOrg = orgs.find((p) => p.id === parent.parentId)
+                  return (
+                    <div key={parent.id} className="flex flex-col gap-2 rounded-xl border p-4 text-xs">
+                      <div className="flex items-start justify-between gap-2 border-b pb-2">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-semibold text-foreground">{parent.name}</span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {parent.code}{parentOrg ? ` · Induk: ${parentOrg.name}` : ''}
+                          </span>
+                        </div>
+                        {parent.isReportingUnit && (
+                          <span className="shrink-0 rounded-full bg-pale px-2 py-0.5 text-[10px] font-semibold text-brand">
+                            Unit Pelapor
+                          </span>
+                        )}
+                      </div>
+                      {children.length > 0 ? (
+                        <ul className="flex flex-col gap-1 pl-1">
+                          {children.map((ch) => (
+                            <li key={ch.id} className="flex items-center gap-2 text-muted-foreground">
+                              <span className="size-1.5 shrink-0 rounded-full bg-brand-2" aria-hidden />
+                              <span className="font-mono text-[10px] text-brand">{ch.code}</span>
+                              <span className="text-foreground">{ch.name}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-[11px] italic text-muted-foreground">Menginduk pada Sub Bidang Cabang</p>
+                      )}
+                    </div>
+                  )
+                })}
+            </div>
           </Panel>
         </TabsContent>
 
@@ -229,7 +283,7 @@ export function MasterDataView() {
             actions={
               <SimpleSelect
                 ariaLabel="Pilih kategori risiko"
-                className="w-64"
+                className="w-full sm:w-64"
                 value={selectedCategory}
                 onChange={(v) => setSelectedCategory(v as RiskCategory)}
                 options={RISK_CATEGORIES}
@@ -309,7 +363,7 @@ export function MasterDataView() {
                 <Input id="mv-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </Field>
               <Field label="Nomor Versi" htmlFor="mv-ver" required>
-                <Input id="mv-ver" value={form.version} onChange={(e) => setForm({ ...form, version: e.target.value })} placeholder="mis. v1.1" />
+                <Input id="mv-ver" value={form.version} onChange={(e) => setForm({ ...form, version: e.target.value })} placeholder="Masukkan nomor versi" />
               </Field>
               <Field label="Tanggal Berlaku" htmlFor="mv-date" required>
                 <Input id="mv-date" type="date" value={form.effectiveDate} onChange={(e) => setForm({ ...form, effectiveDate: e.target.value })} />

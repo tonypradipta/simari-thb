@@ -33,7 +33,7 @@ class MonitoringController extends Controller
             'actualResult' => ['required', 'string'],
             'status' => ['required', 'in:Belum Dimulai,Berjalan,Selesai,Terlambat,Dibatalkan'],
             'obstacles' => ['nullable', 'string'],
-            'effectiveness' => ['required', 'in:Efektif,Cukup Efektif,Kurang Efektif,Belum Dinilai'],
+            'effectiveness' => ['required', 'in:Efektif,Kurang Efektif'],
             'attachmentIds' => ['nullable', 'array'],
             'by' => ['nullable', 'string'],
         ]);

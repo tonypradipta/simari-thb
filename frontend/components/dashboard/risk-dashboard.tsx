@@ -1,28 +1,42 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowRight, ClipboardCheck, ListChecks, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Button } from '@/components/ui/button'
 import { Panel, PageHeader, StatCard } from '@/components/shared/page-header'
-import { FraudBadge, ReportStatusBadge, RiskLevelBadge, RtpStatusBadge } from '@/components/shared/badges'
+import { FraudBadge, RiskLevelBadge, RtpStatusBadge } from '@/components/shared/badges'
 import { SimpleSelect } from '@/components/shared/simple-select'
 import { RiskMatrix, LevelLegend } from '@/components/risk/risk-matrix'
 import { CATEGORY_SHORT, LEVEL_HEX, LEVEL_ORDER, RISK_CATEGORIES, isFraud } from '@/lib/risk-engine'
 import { descendantIds, useOrgName, useStore } from '@/lib/store'
 import { formatDate, isOverdue, quarterOf, semesterOf } from '@/lib/format'
-import type { ReportStatus } from '@/lib/types'
 
 const tooltipStyle = { borderRadius: 8, border: '1px solid #e1eaf2', fontSize: 12 }
 
 export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
   const store = useStore()
-  const { user, risks, rtps, reports, orgs, year, scopeOrgIds } = store
+  const { user, risks, rtps, reports, orgs, year, scopeOrgIds, refresh } = store
   const orgName = useOrgName()
   const [term, setTerm] = useState('all')
   const [category, setCategory] = useState('all')
   const [unit, setUnit] = useState('all')
+
+  useEffect(() => {
+    const sync = () => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      refresh().catch(() => {})
+    }
+    const timer = window.setInterval(sync, 5000)
+    window.addEventListener('focus', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [refresh])
 
   const scope = useMemo(() => (unit === 'all' ? scopeOrgIds : descendantIds(orgs, unit)), [unit, scopeOrgIds, orgs])
 
@@ -43,12 +57,6 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
 
   const current = (r: (typeof yearRisks)[number]) => r.residual ?? r.inherent
   const byLevel = LEVEL_ORDER.map((l) => ({ level: l, count: yearRisks.filter((r) => current(r)?.level === l).length }))
-  const byCategory = RISK_CATEGORIES.map((c) => ({ name: CATEGORY_SHORT[c], count: yearRisks.filter((r) => r.category === c).length })).filter((x) => x.count > 0).sort((a, b) => b.count - a.count)
-  const comparison = LEVEL_ORDER.map((l) => ({
-    level: l,
-    Inheren: yearRisks.filter((r) => r.inherent?.level === l).length,
-    Residual: yearRisks.filter((r) => r.residual?.level === l).length,
-  }))
   const matrixCounts: Record<string, number> = {}
   yearRisks.forEach((r) => {
     const a = current(r)
@@ -64,17 +72,7 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
   const fraud = yearRisks.filter((r) => isFraud(r.category, r.fraudIndicator))
   const top = [...yearRisks].sort((a, b) => (current(b)?.score ?? 0) - (current(a)?.score ?? 0)).slice(0, 6)
 
-  const trend = [2025, 2026].map((y) => {
-    const list = risks.filter((r) => scope.includes(r.orgId) && r.year === y && r.status !== 'arsip')
-    return {
-      year: String(y),
-      Total: list.length,
-      'Tinggi+': list.filter((r) => ['Sangat Tinggi', 'Tinggi'].includes(current(r)?.level ?? '')).length,
-    }
-  })
-
   const yearReports = reports.filter((r) => r.year === year && (mode === 'company' ? true : r.orgId === user?.orgId))
-  const statusCount = (s: ReportStatus[]) => yearReports.filter((r) => s.includes(r.status)).length
   const myReport = yearReports.find((r) => r.orgId === user?.orgId)
 
   const reportingUnits = useMemo(() => orgs.filter((o) => o.isReportingUnit).map((o) => o.id), [orgs])
@@ -87,10 +85,10 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
         title={mode === 'company' ? 'Dashboard Risiko Perusahaan' : 'Dashboard Risiko Divisi'}
         description={mode === 'company' ? `Ringkasan profil risiko seluruh divisi – Periode ${year}` : `${orgName(user?.orgId ?? '')} – Periode ${year}`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {mode === 'company' && <SimpleSelect size="sm" ariaLabel="Filter divisi" className="w-52" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'Semua divisi' }, ...units]} />}
-            <SimpleSelect size="sm" ariaLabel="Filter semester atau triwulan" className="w-40" value={term} onChange={setTerm} options={[{ value: 'all', label: 'Sepanjang tahun' }, { value: 's1', label: 'Semester I' }, { value: 's2', label: 'Semester II' }, { value: 'q1', label: 'Triwulan I' }, { value: 'q2', label: 'Triwulan II' }, { value: 'q3', label: 'Triwulan III' }, { value: 'q4', label: 'Triwulan IV' }]} />
-            <SimpleSelect size="sm" ariaLabel="Filter kategori" className="w-44" value={category} onChange={setCategory} options={[{ value: 'all', label: 'Semua kategori' }, ...RISK_CATEGORIES]} />
+          <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            {mode === 'company' && <SimpleSelect size="sm" ariaLabel="Filter divisi" className="w-full sm:w-52" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'Semua divisi' }, ...units]} />}
+            <SimpleSelect size="sm" ariaLabel="Filter triwulan" className="w-full sm:w-40" value={term} onChange={setTerm} options={[{ value: 'all', label: 'Sepanjang tahun' }, { value: 'q1', label: 'Triwulan I' }, { value: 'q2', label: 'Triwulan II' }, { value: 'q3', label: 'Triwulan III' }, { value: 'q4', label: 'Triwulan IV' }]} />
+            <SimpleSelect size="sm" ariaLabel="Filter kategori" className="w-full sm:w-44" value={category} onChange={setCategory} options={[{ value: 'all', label: 'Semua kategori' }, ...RISK_CATEGORIES]} />
           </div>
         }
       />
@@ -112,7 +110,7 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard tone="brand" label="Total Risiko" value={yearRisks.length} icon={ListChecks} hint={`${yearRisks.filter((r) => r.status === 'draft').length} draft`} />
         <StatCard tone="st" label="Sangat Tinggi" value={byLevel[0].count} />
         <StatCard tone="t" label="Tinggi" value={byLevel[1].count} />
@@ -121,7 +119,7 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
         <StatCard tone="sr" label="Sangat Rendah" value={byLevel[4].count} />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="Total RTP" value={termRtps.length} icon={ShieldCheck} />
         <StatCard label="RTP Berjalan" value={termRtps.filter((t) => t.status === 'Berjalan').length} />
         <StatCard label="RTP Selesai" value={termRtps.filter((t) => t.status === 'Selesai').length} />
@@ -148,37 +146,6 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
                 <Bar dataKey="count" name="Jumlah" radius={[6, 6, 0, 0]}>
                   {byLevel.map((d) => <Cell key={d.level} fill={LEVEL_HEX[d.level]} />)}
                 </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Risiko per Kategori">
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={byCategory} layout="vertical" margin={{ top: 0, right: 16, left: 10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e1eaf2" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#60758a' }} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 11, fill: '#172b42' }} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#eaf4fc' }} />
-                <Bar dataKey="count" name="Jumlah" fill="#1d5f91" radius={[0, 6, 6, 0]} barSize={14} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Panel>
-        <Panel title="Perbandingan Inheren vs Residual">
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={comparison} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e1eaf2" />
-                <XAxis dataKey="level" tick={{ fontSize: 10, fill: '#60758a' }} interval={0} tickLine={false} axisLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#60758a' }} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#eaf4fc' }} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="Inheren" fill="#102d50" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Residual" fill="#55a6e8" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -223,62 +190,14 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
         </Panel>
       </div>
 
-      {mode === 'company' && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Panel title="Status Laporan Divisi" actions={<Button render={<Link href="/admin/pemeriksaan" />} variant="ghost" size="sm">Periksa <ArrowRight /></Button>}>
-            <dl className="grid grid-cols-2 gap-3">
-              {[
-                ['Belum diajukan', statusCount(['Draft'])],
-                ['Menunggu reviu', statusCount(['Diajukan', 'Diajukan Ulang', 'Dalam Pemeriksaan'])],
-                ['Perlu revisi', statusCount(['Perlu Revisi'])],
-                ['Disetujui / dikunci', statusCount(['Disetujui', 'Dikunci', 'Dikonsolidasikan'])],
-              ].map(([k, v]) => (
-                <div key={k} className="flex flex-col gap-1 rounded-lg bg-muted/60 p-3">
-                  <dt className="text-[11px] text-muted-foreground">{k}</dt>
-                  <dd className="text-xl font-semibold tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
-          <Panel title="Tren Risiko Tahunan">
-            <div className="h-48">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trend} margin={{ top: 8, right: 16, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e1eaf2" />
-                  <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#60758a' }} tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#60758a' }} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={tooltipStyle} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Line type="monotone" dataKey="Total" stroke="#1d5f91" strokeWidth={2.5} dot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="Tinggi+" stroke="#ef6c00" strokeWidth={2.5} dot={{ r: 4 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </Panel>
-          <Panel title="Kepatuhan Pelaporan Divisi" bodyClassName="p-0">
-            <ul className="max-h-56 divide-y overflow-y-auto">
-              {reportingUnits.map((id) => {
-                const rep = reports.find((r) => r.orgId === id && r.year === year)
-                return (
-                  <li key={id} className="flex items-center justify-between gap-2 px-5 py-2">
-                    <span className="truncate text-xs text-foreground">{orgName(id)}</span>
-                    {rep ? <ReportStatusBadge status={rep.status} /> : <span className="text-[11px] text-muted-foreground">-</span>}
-                  </li>
-                )
-              })}
-            </ul>
-          </Panel>
-        </div>
-      )}
-
       {mode === 'unit' && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="animate-stagger grid gap-3 sm:grid-cols-3">
           {[
             { href: '/unit/risk-register/baru', label: 'Tambah risiko baru', icon: ListChecks },
             { href: '/unit/monitoring', label: 'Perbarui monitoring RTP', icon: ShieldCheck },
             { href: '/unit/laporan', label: 'Ajukan laporan divisi', icon: ClipboardCheck },
           ].map((q) => (
-            <Link key={q.href} href={q.href} className="flex items-center gap-3 rounded-xl border bg-card p-4 text-sm font-medium transition-all hover:border-sky hover:shadow-sm">
+            <Link key={q.href} href={q.href} className="card-interactive flex items-center gap-3 rounded-xl border bg-card p-4 text-sm font-medium hover:border-sky">
               <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-brand"><q.icon className="size-4" aria-hidden /></span>
               {q.label}
               <ArrowRight className="ml-auto size-4 text-muted-foreground" aria-hidden />

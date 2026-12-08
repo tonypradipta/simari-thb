@@ -101,6 +101,7 @@ class RiskController extends Controller
             'impactDesc' => ['nullable', 'string'],
             'stakeholders' => ['nullable', 'string'],
             'fraudIndicator' => ['boolean'],
+            'fraudScenario' => ['nullable', 'string'],
             'owner' => ['nullable', 'string'],
             'status' => ['required', 'in:draft,aktif,arsip'],
             'controls' => ['nullable', 'array'],
@@ -122,7 +123,6 @@ class RiskController extends Controller
                 'objective' => ['required', 'string'],
                 'businessProcess' => ['required', 'string'],
                 'event' => ['required', 'string', 'min:10'],
-                'cause' => ['required', 'string'],
                 'impactDesc' => ['required', 'string'],
                 'owner' => ['required', 'string'],
             ]);
@@ -148,6 +148,7 @@ class RiskController extends Controller
             'impact_desc' => $validated['impactDesc'] ?? '',
             'stakeholders' => $validated['stakeholders'] ?? '',
             'fraud_indicator' => (bool) ($validated['fraudIndicator'] ?? false),
+            'fraud_scenario' => $validated['fraudScenario'] ?? '',
             'owner' => $validated['owner'] ?? '',
             'status' => $validated['status'],
             'controls' => $validated['controls'] ?? [],
@@ -184,6 +185,7 @@ class RiskController extends Controller
             'impactDesc' => ['nullable', 'string'],
             'stakeholders' => ['nullable', 'string'],
             'fraudIndicator' => ['boolean'],
+            'fraudScenario' => ['nullable', 'string'],
             'owner' => ['nullable', 'string'],
             'status' => ['required', 'in:draft,aktif,arsip'],
         ]);
@@ -193,7 +195,6 @@ class RiskController extends Controller
                 'objective' => ['required', 'string'],
                 'businessProcess' => ['required', 'string'],
                 'event' => ['required', 'string', 'min:10'],
-                'cause' => ['required', 'string'],
                 'impactDesc' => ['required', 'string'],
                 'owner' => ['required', 'string'],
             ]);
@@ -209,6 +210,7 @@ class RiskController extends Controller
             'impact_desc' => $validated['impactDesc'] ?? '',
             'stakeholders' => $validated['stakeholders'] ?? '',
             'fraud_indicator' => (bool) ($validated['fraudIndicator'] ?? false),
+            'fraud_scenario' => $validated['fraudScenario'] ?? '',
             'owner' => $validated['owner'] ?? '',
             'status' => $risk->status === 'arsip' ? 'arsip' : $validated['status'],
             'updated_at_iso' => now()->toISOString(),
@@ -367,8 +369,9 @@ class RiskController extends Controller
             'controls' => ['present', 'array'],
             'controls.*.id' => ['required', 'string'],
             'controls.*.type' => ['required', 'string'],
+            'controls.*.target' => ['nullable', 'string', 'in:Kemungkinan,Dampak'],
             'controls.*.description' => ['required', 'string'],
-            'controls.*.effectiveness' => ['required', 'string'],
+            'controls.*.effectiveness' => ['required', 'string', 'in:Efektif,Kurang Efektif'],
         ]);
 
         $risk->update([
@@ -451,18 +454,25 @@ class RiskController extends Controller
             return response()->json(['message' => 'Kesimpulan akar penyebab wajib diisi untuk status final.'], 422);
         }
 
+        $rootCause = trim((string) ($validated['rootCause'] ?? ''));
+
         $rca = [
             'whys' => $validated['whys'],
-            'rootCause' => $validated['rootCause'] ?? '',
+            'rootCause' => $rootCause,
             'fishbone' => $validated['fishbone'],
             'status' => $validated['status'],
             'updatedAt' => now()->toISOString(),
         ];
 
-        $risk->update([
+        $updateData = [
             'rca' => $rca,
             'updated_at_iso' => now()->toISOString(),
-        ]);
+        ];
+        if ($rootCause !== '') {
+            $updateData['cause'] = $rootCause;
+        }
+
+        $risk->update($updateData);
 
         SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
         SimariService::log($request->user(), 'Ubah Data', "RCA {$risk->number}", '-', $rca['status']);

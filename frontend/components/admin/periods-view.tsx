@@ -15,30 +15,80 @@ import { uid, useStore } from '@/lib/store'
 import type { Period, PeriodStatus, PeriodType } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
+const TRIWULAN_PERIOD_OPTIONS = [
+  {
+    key: 'I',
+    label: 'Triwulan I',
+    display: 'Triwulan I (Januari, Februari, Maret)',
+    startMonth: '01-01',
+    endMonth: '03-31',
+    defaultDeadline: (y: number) => `${y}-04-10`,
+  },
+  {
+    key: 'II',
+    label: 'Triwulan II',
+    display: 'Triwulan II (April, Mei, Juni)',
+    startMonth: '04-01',
+    endMonth: '06-30',
+    defaultDeadline: (y: number) => `${y}-07-10`,
+  },
+  {
+    key: 'III',
+    label: 'Triwulan III',
+    display: 'Triwulan III (Juli, Agustus, September)',
+    startMonth: '07-01',
+    endMonth: '09-30',
+    defaultDeadline: (y: number) => `${y}-10-10`,
+  },
+  {
+    key: 'IV',
+    label: 'Triwulan IV',
+    display: 'Triwulan IV (Oktober, November, Desember)',
+    startMonth: '10-01',
+    endMonth: '12-31',
+    defaultDeadline: (y: number) => `${y + 1}-01-10`,
+  },
+] as const
+
+type TriwulanPeriodKey = (typeof TRIWULAN_PERIOD_OPTIONS)[number]['key']
+
+function inferTriwulanKey(p: Pick<Period, 'label' | 'openDate'>): TriwulanPeriodKey {
+  const lbl = p.label.toLowerCase()
+  if (lbl.includes('triwulan iv')) return 'IV'
+  if (lbl.includes('triwulan iii')) return 'III'
+  if (lbl.includes('triwulan ii')) return 'II'
+  if (lbl.includes('triwulan i')) return 'I'
+  const m = Number((p.openDate || '').slice(5, 7)) || 1
+  if (m <= 3) return 'I'
+  if (m <= 6) return 'II'
+  if (m <= 9) return 'III'
+  return 'IV'
+}
+
 const PERIOD_TYPES: { value: PeriodType; label: string }[] = [
-  { value: 'tahunan', label: 'Tahunan' },
-  { value: 'semester', label: 'Semester' },
   { value: 'triwulan', label: 'Triwulan' },
 ]
 
 const PERIOD_STATUSES: { value: PeriodStatus; label: string }[] = [
-  { value: 'draft', label: 'Draft' },
   { value: 'aktif', label: 'Aktif' },
   { value: 'ditutup', label: 'Ditutup' },
 ]
 
-const emptyPeriod = (adminName: string, year: number): Period => ({
-  id: '',
-  name: `Periode Manajemen Risiko ${year}`,
-  year,
-  type: 'tahunan',
-  label: 'Tahunan',
-  openDate: `${year}-01-01`,
-  closeDate: `${year}-12-31`,
-  deadline: `${year}-03-31`,
-  status: 'draft',
-  admin: adminName,
-})
+const emptyPeriod = (adminName: string, year: number): Period => {
+  const tw = TRIWULAN_PERIOD_OPTIONS[0]
+  return {
+    id: '',
+    name: `Pelaporan ${tw.label} ${year}`,
+    year,
+    type: 'triwulan',
+    label: tw.label,
+    openDate: `${year}-${tw.startMonth}`,
+    closeDate: `${year}-${tw.endMonth}`,
+    deadline: tw.defaultDeadline(year),
+    status: 'aktif',
+    admin: adminName,
+  }
+}
 
 export function PeriodsView() {
   const { ready, user, year, periods, savePeriod, deletePeriod } = useStore()
@@ -68,14 +118,13 @@ export function PeriodsView() {
 
   const submit = async () => {
     if (!form) return
-    if (!form.name.trim() || !form.label.trim()) {
-      setError('Nama dan label periode wajib diisi.')
+    if (!form.name.trim() || !form.deadline) {
+      setError('Nama periode dan batas pengajuan (deadline) wajib diisi.')
       return
     }
-    if (form.closeDate < form.openDate) {
-      setError('Tanggal tutup tidak boleh sebelum tanggal buka.')
-      return
-    }
+    const twKey = inferTriwulanKey(form)
+    const twOpt = TRIWULAN_PERIOD_OPTIONS.find((o) => o.key === twKey) ?? TRIWULAN_PERIOD_OPTIONS[0]
+    const periodYear = form.year || year
     setSaving(true)
     setError('')
     try {
@@ -83,7 +132,11 @@ export function PeriodsView() {
         ...form,
         id: form.id || uid('p'),
         name: form.name.trim(),
-        label: form.label.trim(),
+        year: periodYear,
+        type: 'triwulan',
+        label: twOpt.label,
+        openDate: `${periodYear}-${twOpt.startMonth}`,
+        closeDate: `${periodYear}-${twOpt.endMonth}`,
         admin: form.admin.trim() || user.name,
       })
       toast.success(form.id ? 'Periode diperbarui' : 'Periode ditambahkan')
@@ -242,28 +295,47 @@ export function PeriodsView() {
           {form && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nama Periode" htmlFor="p-name" required className="sm:col-span-2">
-                <Input id="p-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <Input
+                  id="p-name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="Masukkan nama periode pelaporan"
+                />
               </Field>
-              <Field label="Tahun" htmlFor="p-year" required>
-                <Input id="p-year" type="number" min={2020} max={2100} value={form.year} onChange={(e) => setForm({ ...form, year: Number(e.target.value) })} />
-              </Field>
-              <Field label="Jenis" htmlFor="p-type" required>
-                <SimpleSelect id="p-type" value={form.type} onChange={(v) => setForm({ ...form, type: v as PeriodType })} options={PERIOD_TYPES} />
-              </Field>
-              <Field label="Label" htmlFor="p-label" required>
-                <Input id="p-label" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Tahunan / Semester I / Triwulan I" />
+              <Field label="Jenis (Triwulan)" htmlFor="p-type" required className="sm:col-span-2">
+                <SimpleSelect
+                  id="p-type"
+                  value={inferTriwulanKey(form)}
+                  onChange={(v) => {
+                    const tw = TRIWULAN_PERIOD_OPTIONS.find((o) => o.key === v) ?? TRIWULAN_PERIOD_OPTIONS[0]
+                    const yr = form.year || year
+                    setForm({
+                      ...form,
+                      type: 'triwulan',
+                      label: tw.label,
+                      openDate: `${yr}-${tw.startMonth}`,
+                      closeDate: `${yr}-${tw.endMonth}`,
+                      deadline: form.id ? form.deadline : tw.defaultDeadline(yr),
+                    })
+                  }}
+                  options={TRIWULAN_PERIOD_OPTIONS.map((o) => ({ value: o.key, label: o.display }))}
+                />
               </Field>
               <Field label="Status" htmlFor="p-status" required>
-                <SimpleSelect id="p-status" value={form.status} onChange={(v) => setForm({ ...form, status: v as PeriodStatus })} options={PERIOD_STATUSES} />
+                <SimpleSelect
+                  id="p-status"
+                  value={form.status}
+                  onChange={(v) => setForm({ ...form, status: v as PeriodStatus })}
+                  options={PERIOD_STATUSES}
+                />
               </Field>
-              <Field label="Tanggal Buka" htmlFor="p-open" required>
-                <Input id="p-open" type="date" value={form.openDate} onChange={(e) => setForm({ ...form, openDate: e.target.value })} />
-              </Field>
-              <Field label="Tanggal Tutup" htmlFor="p-close" required>
-                <Input id="p-close" type="date" value={form.closeDate} onChange={(e) => setForm({ ...form, closeDate: e.target.value })} />
-              </Field>
-              <Field label="Batas Pengajuan (Deadline)" htmlFor="p-dead" required className="sm:col-span-2">
-                <Input id="p-dead" type="date" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />
+              <Field label="Batas Pengajuan (Deadline)" htmlFor="p-dead" required>
+                <Input
+                  id="p-dead"
+                  type="date"
+                  value={form.deadline}
+                  onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                />
               </Field>
               {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive sm:col-span-2">{error}</p>}
             </div>
