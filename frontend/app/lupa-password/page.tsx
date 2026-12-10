@@ -1,62 +1,57 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, type FormEvent } from 'react'
-import { ArrowLeft, MailCheck } from 'lucide-react'
+import { ArrowLeft, Building2, Phone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Field } from '@/components/shared/page-header'
 import { AuthFrame } from '@/components/auth/auth-frame'
-import { ApiError, simariApi } from '@/lib/services/api'
+
+const LITBANG_CONTACT = {
+  unit: 'Bagian Penelitian & Pengembangan (Litbang)',
+  phone: '0812-3456-7890',
+  officePhone: '(0362) 21406',
+}
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState('')
-  const [error, setError] = useState('')
-  const [sent, setSent] = useState(false)
-  const [loading, setLoading] = useState(false)
-
-  const onSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!/^\S+@\S+\.\S+$/.test(email)) return setError('Masukkan alamat email yang valid.')
-    setLoading(true)
-    try {
-      await simariApi.forgotPassword(email.trim())
-      setSent(true)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memproses permintaan.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
   return (
     <AuthFrame>
-      {sent ? (
-        <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-2">
           <span className="flex size-12 items-center justify-center rounded-full bg-accent text-brand">
-            <MailCheck className="size-6" aria-hidden />
+            <Phone className="size-6" aria-hidden />
           </span>
-          <h2 className="text-2xl font-semibold tracking-tight">Periksa email Anda</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">Lupa kata sandi</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Jika email <strong className="text-foreground">{email}</strong> terdaftar, tautan untuk mengatur ulang kata sandi akan dikirim oleh sistem.
+            Untuk melakukan pengaturan ulang kata sandi akun, silakan menghubungi <strong className="text-foreground">Bagian Litbang</strong>.
           </p>
-          <Button render={<Link href="/login" />} variant="outline"><ArrowLeft /> Kembali ke halaman masuk</Button>
         </div>
-      ) : (
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-2xl font-semibold tracking-tight">Lupa kata sandi</h2>
-            <p className="text-sm leading-relaxed text-muted-foreground">Masukkan email akun Anda untuk menerima tautan pengaturan ulang kata sandi.</p>
+
+        <div className="flex flex-col gap-3 rounded-xl border bg-muted/40 p-4 text-sm">
+          <div className="flex items-start gap-2.5">
+            <Building2 className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs font-medium text-muted-foreground">Unit Pengelola</span>
+              <span className="font-semibold text-foreground">{LITBANG_CONTACT.unit}</span>
+            </div>
           </div>
-          <Field label="Email" htmlFor="email" error={error}>
-            <Input id="email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError('') }} className="h-10 bg-card" aria-invalid={!!error} />
-          </Field>
-          <Button type="submit" disabled={loading} className="h-10 bg-brand-gradient">Kirim tautan</Button>
-          <Link href="/login" className="flex items-center justify-center gap-1.5 text-xs font-medium text-brand hover:underline">
-            <ArrowLeft className="size-3.5" /> Kembali ke halaman masuk
-          </Link>
-        </form>
-      )}
+          <div className="flex items-start gap-2.5 border-t pt-3">
+            <Phone className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs font-medium text-muted-foreground">Nomor Telepon Litbang</span>
+              <a
+                href={`tel:${LITBANG_CONTACT.phone.replace(/[^+\d]/g, '')}`}
+                className="text-base font-bold tabular-nums text-brand hover:underline"
+              >
+                {LITBANG_CONTACT.phone}
+              </a>
+              <span className="text-xs text-muted-foreground">Kantor: {LITBANG_CONTACT.officePhone}</span>
+            </div>
+          </div>
+        </div>
+
+        <Button render={<Link href="/login" />} variant="outline" className="h-10">
+          <ArrowLeft /> Kembali ke halaman masuk
+        </Button>
+      </div>
     </AuthFrame>
   )
 }
