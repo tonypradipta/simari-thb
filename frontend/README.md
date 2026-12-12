@@ -10,14 +10,14 @@ components/   # Tampilan, satu folder per fitur (lihat tabel)
 ├── shared/   # Komponen bersama: tabel, badge, dialog konfirmasi, pemilih risiko
 ├── shell/    # Kerangka aplikasi: sidebar, header, pilihan periode
 └── ui/       # Komponen dasar: tombol, input, dialog
-hooks/        # Hook bersama
+hooks/        # Hook bersama, termasuk kriteria dari Master Data
 lib/          # Data dan logika
 ├── api.ts          # Semua pemanggilan ke backend
 ├── store.tsx       # Data aplikasi dan aksi simpan/hapus
 ├── recap.ts        # Rumus rekapitulasi, status RTP, triwulan, dan tahun periode
 ├── risk-engine.ts  # Matriks, skor, dan tingkat risiko
 ├── fgd-import.ts   # Impor kuesioner FGD
-├── export/         # Unduhan CSV, Word, dan Excel
+├── export/         # Unduhan CSV, Word, Excel, dan foto dokumentasi
 ├── format.ts       # Format tanggal dan ukuran file
 ├── navigation.ts   # Isi menu
 └── types.ts        # Tipe data

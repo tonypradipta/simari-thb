@@ -1,216 +1,170 @@
 # SIMARI THB
 
-**Sistem Informasi Manajemen Risiko Perumda Air Minum Tirta Hita Buleleng**
+**Sistem Informasi Manajemen Risiko — Perumda Air Minum Tirta Hita Buleleng**
 
-SIMARI THB merupakan aplikasi manajemen risiko dengan arsitektur terpisah antara backend REST API dan frontend web.
+Aplikasi web untuk mencatat, menilai, menangani, dan memantau risiko di setiap divisi, sampai laporannya diperiksa dan digabungkan di tingkat perusahaan.
+
+[Alur kerja](#alur-kerja) · [Fitur](#fitur) · [Instalasi](#instalasi) · [Akun demo](#akun-demo) · [Memperbarui](#memperbarui-dari-github) · [Kendala umum](#kendala-umum)
+
+## Alur Kerja
+
+```mermaid
+flowchart LR
+  A[Konteks] --> B[Risk Register] --> C[RCA] --> D[Analisis Risiko] --> E[Evaluasi dan RTP] --> F[Monitoring] --> G[Laporan Divisi]
+  G --> H{Pemeriksaan Super Admin}
+  H -- Perlu revisi --> G
+  H -- Disetujui --> I[Konsolidasi]
+```
+
+| Peran | Yang dapat dilakukan |
+|---|---|
+| **User divisi** | Mengisi dan mengubah data risiko divisinya, lalu mengajukan laporan |
+| **Super Admin** | Memantau data risiko semua divisi (tanpa mengubahnya), memeriksa laporan, membuat konsolidasi, serta mengelola pengguna, organisasi, periode, dan master data |
+
+## Fitur
+
+**User divisi**
+
+- **Konteks Manajemen Risiko**: sasaran, proses bisnis, pemangku kepentingan, dan selera risiko.
+- **Risk Register**: daftar risiko dengan tahap kemajuan dan tombol menuju langkah berikutnya.
+- **Root Cause Analysis** dan **Analisis Risiko**: penilaian inheren dan residual pada matriks 5×5, langsung atau melalui FGD.
+- **Evaluasi Risiko**: keputusan, rencana pengendalian (RTP), dan perkiraan skor setelah pengendalian.
+- **Monitoring Pengendalian**: progres RTP dengan foto bukti, serta keterjadian risiko per Triwulan I–IV.
+- **Laporan Divisi**: checklist kelengkapan, pengajuan, dan unduhan Excel/PDF.
+
+**Super Admin**
+
+- **Dashboard, Peta Risiko, Seluruh Risk Register, dan Monitoring** untuk memantau semua divisi.
+- **Pemeriksaan Laporan**: setujui, minta revisi, kunci, atau buka kembali.
+- **Konsolidasi Laporan**: gabungan laporan divisi ke Word/PDF lengkap dengan foto dokumentasi.
+- **Master Data**: kriteria kemungkinan dan dampak dengan riwayat perubahan otomatis.
+- **Organisasi, Pengguna, Periode, Pengaturan, dan Audit Trail**.
 
 ## Teknologi
 
 | Bagian | Teknologi |
 |---|---|
 | Backend | Laravel 10, PHP 8.1+, Laravel Sanctum |
-| Database | MySQL |
-| Frontend | Next.js 16, React 19, TypeScript |
-| Styling | Tailwind CSS |
-| Package manager frontend | npm (menggunakan `package-lock.json`) |
-
-## Struktur Proyek
+| Database | MySQL 8 |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Three.js |
 
 ```text
 simari-thb/
-├── backend/       # Laravel REST API
-├── frontend/      # Next.js web application
-└── README.md
+├── backend/    # REST API Laravel
+└── frontend/   # Aplikasi web Next.js
 ```
 
-Rincian folder dan panduan mencari sumber error ada di [backend/README.md](backend/README.md) dan [frontend/README.md](frontend/README.md).
+Susunan folder dan panduan mencari sumber error: [backend/README.md](backend/README.md) dan [frontend/README.md](frontend/README.md).
 
-## Prasyarat
+## Instalasi
 
-Pastikan perangkat sudah memiliki:
+**Yang dibutuhkan:** Git, PHP 8.1+ (ekstensi `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `curl`, `xml`), Composer, MySQL 8, dan Node.js 20.9+. Di Windows, PHP dan MySQL bisa disediakan oleh Laragon.
 
-- Git
-- PHP **8.1 atau lebih baru** beserta ekstensi PHP yang dibutuhkan Laravel (termasuk `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `curl`, dan `xml`)
-- Composer
-- MySQL 8 atau kompatibel
-- Node.js **20.9 atau lebih baru** dan npm
+Perintah di bawah memakai Windows PowerShell. Di macOS/Linux, ganti `Copy-Item` dengan `cp`.
 
-Di Windows, Laragon dapat digunakan untuk menyediakan PHP, MySQL, dan lingkungan pengembangan lokal. Pastikan PHP, Composer, Node.js, npm, dan MySQL dapat dijalankan dari terminal.
+### 1. Ambil kode
 
----
-
-## Instalasi dari Awal
-
-Langkah berikut menggunakan **Windows PowerShell**. Jika menggunakan macOS/Linux, sesuaikan perintah penyalinan file environment dengan sistem operasi.
-
-### 1. Clone repository
-
-Buka terminal pada direktori tempat proyek akan disimpan, kemudian jalankan:
-
-```bash
+```powershell
 git clone https://github.com/tonypradipta/simari-thb.git
 cd simari-thb
 ```
 
-### 2. Siapkan database MySQL
-
-Jalankan MySQL melalui Laragon atau layanan MySQL yang digunakan.
-
-Buat database bernama `simari_thb`. Bisa melalui phpMyAdmin dengan menjalankan SQL berikut:
+### 2. Buat database
 
 ```sql
-CREATE DATABASE simari_thb
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE simari_thb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 3. Instalasi dan konfigurasi backend
-
-Buka terminal, lalu masuk ke direktori backend:
+### 3. Siapkan backend
 
 ```powershell
 cd backend
 composer install
 Copy-Item .env.example .env
-```
-
-Buka file `backend/.env`, lalu sesuaikan konfigurasi aplikasi dan database. Contoh konfigurasi lokal:
-
-```env
-APP_NAME="SIMARI THB"
-APP_ENV=local
-APP_DEBUG=true
-APP_URL=http://localhost:8000
-FRONTEND_URL=http://localhost:3000
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=simari_thb
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-Sesuaikan `DB_USERNAME` dan `DB_PASSWORD` dengan konfigurasi MySQL di komputer masing-masing. Jangan mengganti atau membagikan kredensial database pribadi.
-
-Setelah konfigurasi selesai, jalankan perintah berikut dari folder `backend`:
-
-```bash
 php artisan key:generate
+```
+
+Sesuaikan `DB_USERNAME` dan `DB_PASSWORD` di `backend/.env` dengan MySQL Anda, lalu:
+
+```powershell
 php artisan migrate --seed
 php artisan storage:link
+php artisan serve
 ```
 
-Perintah `migrate --seed` akan membuat tabel database sekaligus mengisi data awal/demo yang disediakan oleh aplikasi.
+Backend siap bila http://localhost:8000/api/health menampilkan status `ok`. Biarkan terminal ini tetap berjalan.
 
-Jalankan backend:
+### 4. Siapkan frontend
 
-```bash
-php artisan serve --host=127.0.0.1 --port=8000
-```
-
-Backend berjalan di:
-
-- API: http://localhost:8000/api
-- Pemeriksaan API: http://localhost:8000/api/health
-
-Biarkan terminal backend tetap berjalan.
-
-### 4. Instalasi dan konfigurasi frontend
-
-Buka **terminal baru** dari direktori utama proyek, lalu masuk ke folder frontend:
+Buka terminal baru dari folder utama proyek:
 
 ```powershell
 cd frontend
 Copy-Item .env.example .env.local
 npm ci
-```
-
-Pastikan file `frontend/.env.local` berisi alamat backend berikut:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000/api
-```
-
-Jika alamat atau port backend diubah, sesuaikan nilai tersebut.
-
-Jalankan frontend:
-
-```bash
 npm run dev
 ```
 
-Frontend dapat diakses melalui:
-
-**http://localhost:3000**
-
-Pastikan terminal backend dan frontend tetap berjalan selama aplikasi digunakan.
-
----
+Buka **http://localhost:3000**.
 
 ## Akun Demo
 
-Setelah proses seeding berhasil, aplikasi menyediakan akun demo berikut. Seluruh akun menggunakan kata sandi awal:
+Semua akun memakai kata sandi awal `password123`.
 
-```text
-password123
+| Peran | Divisi | Email |
+|---|---|---|
+| **Super Admin** | Litbang | `litbang@thb.id` |
+| User | Bidang Transmisi & Distribusi | `distribusi@thb.id` |
+| User | Bidang Keuangan | `keuangan@thb.id` |
+| User | Bidang Produksi | `produksi@thb.id` |
+| User | Bidang Hubungan Pelanggan | `hublang@thb.id` |
+| User | Bidang Umum | `umum@thb.id` |
+| User | Bidang Perencana Teknik | `perencana@thb.id` |
+| User | Sekretaris Perusahaan | `sekper@thb.id` |
+| User | SPI | `spi@thb.id` |
+| User | Penelitian & Pengembangan | `divisi.litbang@thb.id` |
+| User | Cabang Seririt | `seririt@thb.id` |
+| User | Cabang Kubutambahan | `kubutambahan@thb.id` |
+| User | Cabang Lovina | `lovina@thb.id` |
+| User | Cabang Busungbiu | `busungbiu@thb.id` |
+
+> Akun ini hanya untuk pengembangan. Ganti semua kata sandi sebelum aplikasi dipakai dengan data sungguhan.
+
+## Memperbarui dari GitHub
+
+```powershell
+git pull
+cd backend
+composer install
+php artisan migrate
+cd ../frontend
+npm ci
 ```
 
-| Peran/Unit | Email |
+Setelah itu jalankan ulang backend dan frontend. Perintah `migrate` hanya menambah perubahan tabel, data yang ada tidak dihapus.
+
+## Menjalankan Tes Backend
+
+Tes memakai database terpisah bernama `simari_thb_test` (lihat `backend/.env.testing`). Buat database itu sekali, lalu dari folder `backend`:
+
+```powershell
+php artisan migrate:fresh --seed --env=testing
+php artisan test
+```
+
+## Kendala Umum
+
+| Masalah | Yang perlu diperiksa |
 |---|---|
-| Super Admin / Litbang | `litbang@thb.id` |
-| Distribusi | `distribusi@thb.id` |
-| Keuangan | `keuangan@thb.id` |
-| Produksi | `produksi@thb.id` |
-| Hubungan Langganan | `hublang@thb.id` |
-| Umum | `umum@thb.id` |
-| Sekretariat Perusahaan | `sekper@thb.id` |
-| Perencana Teknik | `perencana@thb.id` |
-| Cabang Seririt | `seririt@thb.id` |
-| Cabang Kubutambahan | `kubutambahan@thb.id` |
-| Cabang Lovina | `lovina@thb.id` |
-| Cabang Busungbiu | `busungbiu@thb.id` |
-| SPI | `spi@thb.id` |
-| Kepala Litbang | `divisi.litbang@thb.id` |
+| `php`, `composer`, atau `npm` tidak dikenali | Pastikan sudah terpasang dan ada di PATH, lalu buka ulang terminal |
+| Koneksi database gagal | MySQL menyala, database `simari_thb` sudah dibuat, dan isian `DB_*` di `backend/.env` benar |
+| Frontend tidak terhubung ke backend | Backend berjalan dan `NEXT_PUBLIC_API_URL` di `frontend/.env.local` benar; jalankan ulang frontend setelah mengubahnya |
+| Error tabel atau kolom tidak ditemukan | Jalankan `php artisan migrate` setelah mengambil pembaruan |
+| `storage:link` gagal di Windows | Jalankan terminal sebagai Administrator |
+| Foto bukti ditolak | Hanya JPG dan PNG yang diterima, dengan batas ukuran di menu Pengaturan |
+| Ingin mengulang data demo | `php artisan migrate:fresh --seed` **menghapus semua data**; gunakan hanya di database lokal |
 
-> **Catatan keamanan:** akun dan kata sandi di atas ditujukan untuk kebutuhan demonstrasi/pengembangan lokal. Ganti kata sandi sebelum aplikasi digunakan di lingkungan produksi. Jangan gunakan akun demo untuk data atau layanan operasional.
+## Catatan Keamanan
 
----
-
-## Verifikasi Instalasi
-
-Sebelum menggunakan aplikasi, pastikan:
-
-1. MySQL sudah aktif dan database `simari_thb` berhasil dibuat.
-2. Backend dapat diakses melalui http://localhost:8000/api/health dan mengembalikan status `ok`.
-3. Frontend dapat dibuka melalui http://localhost:3000.
-4. Login dapat dilakukan menggunakan salah satu akun demo di atas.
-
-## Troubleshooting
-
-**1. Perintah `composer`, `php`, atau `npm` tidak dikenali**
-
-Pastikan PHP, Composer, dan Node.js sudah terinstal serta direktori executable-nya sudah ditambahkan ke PATH. Tutup dan buka kembali terminal setelah mengubah PATH.
-
-**2. Koneksi database gagal**
-
-Pastikan MySQL aktif, database `simari_thb` sudah dibuat, dan konfigurasi `DB_HOST`, `DB_PORT`, `DB_USERNAME`, serta `DB_PASSWORD` pada `backend/.env` sudah benar. Pastikan ekstensi PHP `pdo_mysql` aktif.
-
-**3. Frontend tidak dapat terhubung ke backend**
-
-Pastikan backend sedang berjalan dan nilai `NEXT_PUBLIC_API_URL` pada `frontend/.env.local` mengarah ke alamat API yang benar. Setelah mengubah file environment, jalankan ulang server frontend.
-
-**4. Perintah `php artisan storage:link` gagal**
-
-Pastikan perintah dijalankan dari folder `backend` dan PHP memiliki izin untuk membuat symbolic link. Pada Windows, periksa izin pengguna atau jalankan terminal dengan hak akses yang sesuai.
-
-**5. Ingin mengulang pengisian data demo**
-
-Perintah `php artisan migrate:fresh --seed` akan menghapus seluruh tabel beserta data yang ada, kemudian membuat ulang database dan data demo. Gunakan hanya pada database lokal yang boleh dihapus, bukan database yang berisi data penting.
-
-## Catatan Pengembangan
-
-- File environment lokal (`backend/.env` dan `frontend/.env.local`) tidak boleh diunggah ke repository.
-- Jalankan backend sebelum frontend agar permintaan API dapat diproses.
-- Untuk memasang ulang dependensi frontend berdasarkan lockfile, gunakan `npm ci`.
-- Untuk memasang ulang dependensi backend, gunakan `composer install`.
+- Jangan mengunggah `backend/.env` dan `frontend/.env.local`. Keduanya sudah diabaikan Git.
+- NIK dan nomor HP pimpinan tidak disertakan di repositori. Bila dibutuhkan, letakkan `backend/database/seeders/data/kontak-pimpinan.json` secara manual sebelum menjalankan seeder. Tanpa berkas itu seeder tetap berjalan dan kedua isian dikosongkan.
