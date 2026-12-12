@@ -2,14 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, Notifiable;
 
     public $incrementing = false;
     protected $keyType = 'string';
@@ -17,6 +16,7 @@ class User extends Authenticatable
     protected $fillable = [
         'id',
         'nip',
+        'phone',
         'name',
         'email',
         'password',
@@ -46,6 +46,7 @@ class User extends Authenticatable
         $data = [
             'id' => $this->id,
             'nip' => $this->nip,
+            'phone' => $this->phone ?? '',
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->role,
@@ -57,5 +58,11 @@ class User extends Authenticatable
             $data['lastLogin'] = $this->last_login;
         }
         return $data;
+    }
+
+    /** Versi tanpa NIK & nomor HP, untuk pihak selain Super Admin dan pemilik akun. */
+    public function toPublicArray(): array
+    {
+        return array_merge($this->toFrontendArray(), ['nip' => '', 'phone' => '']);
     }
 }

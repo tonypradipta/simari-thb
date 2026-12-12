@@ -7,6 +7,7 @@ use App\Models\AppNotification;
 use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\ConsolidationBatch;
+use App\Models\MasterCriteria;
 use App\Models\MasterVersion;
 use App\Models\MonitoringEntry;
 use App\Models\Organization;
@@ -76,14 +77,14 @@ class BootstrapController extends Controller
             'treated_assessment_enabled' => false,
             'autosave_draft' => true,
             'max_upload_mb' => 10,
-            'spi_approval_required' => false,
-            'director_approval_required' => false,
         ]);
 
         return response()->json([
             'user' => $user->toFrontendArray(),
             'orgs' => $orgs->map->toFrontendArray()->values(),
-            'users' => $users->map->toFrontendArray()->values(),
+            'users' => $users->map(fn (User $u) => $user->role === 'superadmin' || $u->id === $user->id
+                ? $u->toFrontendArray()
+                : $u->toPublicArray())->values(),
             'periods' => $periods->map->toFrontendArray()->values(),
             'risks' => $risks->map->toFrontendArray()->values(),
             'rtps' => $rtps->map->toFrontendArray()->values(),
@@ -95,7 +96,8 @@ class BootstrapController extends Controller
             'audit' => $audit->map->toFrontendArray()->values(),
             'notifications' => $notifications->map->toFrontendArray()->values(),
             'contexts' => $contexts->map->toFrontendArray()->values(),
-            'masterVersions' => MasterVersion::orderByDesc('effective_date')->get()->map->toFrontendArray()->values(),
+            'masterVersions' => MasterVersion::latestFirst()->get()->map->toFrontendArray()->values(),
+            'masterCriteria' => MasterCriteria::toFrontend(),
             'settings' => $settings->toFrontendArray(),
         ]);
     }

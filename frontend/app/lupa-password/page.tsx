@@ -19,7 +19,7 @@ export default function ForgotPasswordPage() {
           <span className="flex size-12 items-center justify-center rounded-full bg-accent text-brand">
             <Phone className="size-6" aria-hidden />
           </span>
-          <h2 className="text-2xl font-semibold tracking-tight">Lupa kata sandi</h2>
+          <h2 className="text-2xl font-semibold">Lupa kata sandi</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Untuk melakukan pengaturan ulang kata sandi akun, silakan menghubungi <strong className="text-foreground">Bagian Litbang</strong>.
           </p>

@@ -1,8 +1,13 @@
-import { RiskDetail } from '@/components/risk/risk-detail'
+import { Suspense } from 'react'
+import { RiskDetail } from '@/components/register/risk-detail'
 
 export const metadata = { title: 'Detail Risiko' }
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return <RiskDetail id={id} mode="company" />
+  return (
+    <Suspense>
+      <RiskDetail id={id} mode="company" />
+    </Suspense>
+  )
 }

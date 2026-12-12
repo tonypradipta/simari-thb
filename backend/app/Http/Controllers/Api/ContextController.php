@@ -21,6 +21,11 @@ class ContextController extends Controller
     public function upsert(Request $request): JsonResponse
     {
         $user = $request->user();
+        // Pemilik Risiko selalu mengikuti akun divisi, bukan isian form.
+        if ($user->role === 'user') {
+            $request->merge(['owner' => $user->name, 'ownerPosition' => $user->position]);
+        }
+
         $validated = $request->validate([
             'orgId' => ['required', 'string', 'exists:organizations,id'],
             'year' => ['required', 'integer', 'min:2020', 'max:2100'],

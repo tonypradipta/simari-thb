@@ -16,6 +16,7 @@ export function ProfileView() {
   const [name, setName] = useState('')
   const [position, setPosition] = useState('')
   const [nip, setNip] = useState('')
+  const [phone, setPhone] = useState('')
   const [savingProfile, setSavingProfile] = useState(false)
 
   const [currentPassword, setCurrentPassword] = useState('')
@@ -29,6 +30,7 @@ export function ProfileView() {
       setName(user.name)
       setPosition(user.position)
       setNip(user.nip)
+      setPhone(user.phone)
     }
   }, [user])
 
@@ -51,7 +53,7 @@ export function ProfileView() {
     }
     setSavingProfile(true)
     try {
-      await updateProfile({ name: name.trim(), position: position.trim(), nip: nip.trim() })
+      await updateProfile({ name: name.trim(), position: position.trim(), nip: nip.trim(), phone: phone.trim() })
       toast.success('Profil pengguna berhasil diperbarui')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal memperbarui profil')
@@ -115,7 +117,7 @@ export function ProfileView() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Ubah Identitas Akun" description="Perbarui nama tampilan, NIP, dan jabatan Anda">
+        <Panel title="Ubah Identitas Akun" description="Perbarui nama, NIK, nomor HP, dan jabatan Anda">
           <form onSubmit={handleProfileSubmit} className="flex flex-col gap-4">
             <Field label="Email (Login)" htmlFor="prof-email" hint="Hubungi Super Admin (Bagian Litbang) untuk mengubah email atau peran">
               <Input id="prof-email" value={user.email} disabled className="bg-muted" />
@@ -124,10 +126,13 @@ export function ProfileView() {
               <Input id="prof-name" value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="NIP" htmlFor="prof-nip">
+              <Field label="NIK" htmlFor="prof-nip">
                 <Input id="prof-nip" value={nip} onChange={(e) => setNip(e.target.value)} />
               </Field>
-              <Field label="Jabatan" htmlFor="prof-pos">
+              <Field label="No. HP" htmlFor="prof-phone">
+                <Input id="prof-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </Field>
+              <Field label="Jabatan" htmlFor="prof-pos" className="sm:col-span-2">
                 <Input id="prof-pos" value={position} onChange={(e) => setPosition(e.target.value)} />
               </Field>
             </div>
@@ -194,7 +199,7 @@ export function ProfileView() {
             <div className="flex flex-wrap gap-1.5 border-t pt-3">
               {scopedOrgs.map((o) => (
                 <span key={o.id} className="inline-flex items-center gap-1 rounded-md border bg-muted/50 px-2 py-1 text-[11px] font-medium text-foreground">
-                  <span className="font-mono text-brand">{o.code}</span> · {o.name}
+                  <span className="tabular-nums text-brand">{o.code}</span> · {o.name}
                 </span>
               ))}
             </div>

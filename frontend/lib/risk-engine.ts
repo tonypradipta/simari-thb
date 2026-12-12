@@ -96,7 +96,7 @@ export const CATEGORY_SHORT: Record<RiskCategory, string> = {
   'Risiko HSSE': 'HSSE',
 }
 
-// Illustrative impact criteria per category; configurable via Master Data (pending organizational confirmation).
+// Contoh bawaan, belum dikonfirmasi perusahaan. Admin mengubah atau mengonfirmasinya di Master Data (lihat hooks/use-criteria.ts).
 export const IMPACT_CRITERIA: Record<RiskCategory, string[]> = {
   'Risiko Strategis': [
     'Pencapaian sasaran strategis tidak terpengaruh',

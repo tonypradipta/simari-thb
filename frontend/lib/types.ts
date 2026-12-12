@@ -15,6 +15,7 @@ export interface Organization {
 export interface AppUser {
   id: string
   nip: string
+  phone: string
   name: string
   email: string
   role: Role
@@ -24,7 +25,7 @@ export interface AppUser {
   lastLogin?: string
 }
 
-export type PeriodType = 'tahunan' | 'semester' | 'triwulan'
+export type PeriodType = 'tahunan' | 'triwulan'
 export type PeriodStatus = 'draft' | 'aktif' | 'ditutup'
 
 export interface Period {
@@ -121,8 +122,6 @@ export interface RcaRecord {
   updatedAt: string
 }
 
-export type TreatmentStatus = 'Belum Ada RTP' | 'Belum Dimulai' | 'Berjalan' | 'Selesai' | 'Terlambat'
-
 export interface Risk {
   id: string
   number: string
@@ -146,7 +145,8 @@ export interface Risk {
   treated: Assessment | null
   evaluation: Evaluation | null
   rca: RcaRecord | null
-  occurrence: { semester1: number; semester2: number }
+  /** `triwulan` berisi jumlah kejadian Triwulan I–IV secara berurutan. */
+  occurrence: { triwulan: number[] }
   createdAt: string
   updatedAt: string
 }
@@ -316,6 +316,12 @@ export interface MasterVersion {
   editor: string
 }
 
+/** Kriteria yang sudah diubah atau dikonfirmasi admin; bagian yang kosong memakai bawaan sistem. */
+export interface MasterCriteria {
+  likelihood?: { freq: string; pct: string }[]
+  impact?: Partial<Record<RiskCategory, string[]>>
+}
+
 export type Triwulan = 'I' | 'II' | 'III' | 'IV'
 
 export interface RiskIncident {
@@ -340,6 +346,4 @@ export interface SystemSettings {
   treatedAssessmentEnabled: boolean
   autosaveDraft: boolean
   maxUploadMb: number
-  spiApprovalRequired: boolean
-  directorApprovalRequired: boolean
 }

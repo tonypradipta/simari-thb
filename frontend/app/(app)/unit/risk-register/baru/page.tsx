@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/shared/page-header'
-import { RiskForm } from '@/components/risk/risk-form'
+import { RiskForm } from '@/components/register/risk-form'
 
 export const metadata = { title: 'Tambah Risiko' }
 

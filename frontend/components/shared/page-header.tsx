@@ -1,16 +1,26 @@
 import type { ReactNode } from 'react'
-import type { LucideIcon } from 'lucide-react'
+import { Eye, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
       <div className="flex flex-col gap-1">
-        <h1 className="text-balance text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
+        <h1 className="text-balance text-xl font-semibold text-foreground sm:text-2xl">{title}</h1>
         {description && <p className="text-pretty text-xs leading-relaxed text-muted-foreground sm:text-sm">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
+  )
+}
+
+/** Penanda halaman Super Admin yang hanya untuk memantau. */
+export function ReadOnlyNote() {
+  return (
+    <p role="note" className="flex items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-xs text-muted-foreground">
+      <Eye className="size-4 shrink-0 text-brand" aria-hidden />
+      Hanya untuk dipantau. Data diisi dan diubah oleh divisi pemilik risiko.
+    </p>
   )
 }
 
@@ -40,7 +50,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = 'default', cla
           <span className="text-xs font-medium text-primary-foreground/80">{label}</span>
           {Icon && <Icon className="size-4 shrink-0 text-sky" aria-hidden />}
         </div>
-        <span className="text-xl font-semibold tabular-nums sm:text-2xl">{value}</span>
+        <span className="font-heading text-xl font-bold tabular-nums sm:text-2xl">{value}</span>
         {hint && <span className="text-[11px] text-primary-foreground/70">{hint}</span>}
       </div>
     )
@@ -54,23 +64,8 @@ export function StatCard({ label, value, hint, icon: Icon, tone = 'default', cla
         </span>
         {Icon && <Icon className="size-4 shrink-0 text-brand-2" aria-hidden />}
       </div>
-      <span className="text-xl font-semibold tabular-nums text-foreground sm:text-2xl">{value}</span>
+      <span className="font-heading text-xl font-bold tabular-nums text-foreground sm:text-2xl">{value}</span>
       {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
-    </div>
-  )
-}
-
-export function EmptyState({ icon: Icon, title, description, action }: { icon: LucideIcon; title: string; description?: string; action?: ReactNode }) {
-  return (
-    <div className="animate-card-enter flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed bg-card/60 px-6 py-10 text-center sm:py-12">
-      <span className="flex size-11 items-center justify-center rounded-full bg-accent text-brand">
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        {description && <p className="max-w-sm text-pretty text-xs leading-relaxed text-muted-foreground">{description}</p>}
-      </div>
-      {action}
     </div>
   )
 }

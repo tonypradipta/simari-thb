@@ -4,10 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
-use App\Models\Risk;
-use App\Models\Rtp;
 use App\Models\UnitReport;
-use App\Services\RiskEngine;
+use App\Services\ReportReadiness;
 use App\Services\SimariService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,6 +42,9 @@ class ReportController extends Controller
         if (!in_array($orgId, $scope, true)) {
             return response()->json(['ok' => false, 'message' => 'Akses ditolak.'], 403);
         }
+        if ($user->role !== 'superadmin' && SimariService::isPeriodClosed($year)) {
+            return response()->json(['ok' => false, 'message' => "Periode {$year} sudah ditutup. Laporan tidak dapat diajukan."], 422);
+        }
 
         $rep = UnitReport::firstOrCreate(
             ['org_id' => $orgId, 'year' => $year],
@@ -62,33 +63,12 @@ class ReportController extends Controller
             return response()->json(['ok' => false, 'message' => "Laporan berstatus {$rep->status} dan tidak dapat diajukan."], 422);
         }
 
-        $unitScope = SimariService::descendantIds($orgId);
-        $unitRisks = Risk::whereIn('org_id', $unitScope)
-            ->where('year', $year)
-            ->where('status', '!=', 'arsip')
-            ->get();
-
-        if ($unitRisks->isEmpty()) {
+        $problems = ReportReadiness::problems($orgId, $year);
+        if ($problems) {
             return response()->json([
                 'ok' => false,
-                'message' => 'Minimal terdapat satu risiko sebelum mengajukan laporan divisi.',
-            ], 422);
-        }
-
-        $fraudWithoutRtp = [];
-        foreach ($unitRisks as $risk) {
-            if (RiskEngine::isFraud($risk->category, (bool) $risk->fraud_indicator)) {
-                $hasRtp = Rtp::where('risk_id', $risk->id)->exists();
-                if (!$hasRtp) {
-                    $fraudWithoutRtp[] = $risk->number;
-                }
-            }
-        }
-
-        if (count($fraudWithoutRtp) > 0) {
-            return response()->json([
-                'ok' => false,
-                'message' => 'Risiko fraud ' . implode(', ', $fraudWithoutRtp) . ' belum memiliki mitigasi.',
+                'message' => count($problems) === 1 ? $problems[0] : 'Laporan belum lengkap. ' . implode('; ', $problems) . '.',
+                'problems' => $problems,
             ], 422);
         }
 
@@ -141,6 +121,18 @@ class ReportController extends Controller
         $rep = UnitReport::findOrFail($id);
         $action = $validated['action'];
         $note = $validated['note'] ?? '';
+
+        // Cegah aksi dari halaman admin yang sudah tidak sesuai status terbaru.
+        $allowedFrom = [
+            'mulai' => ['Diajukan', 'Diajukan Ulang'],
+            'setujui' => ['Diajukan', 'Diajukan Ulang', 'Dalam Pemeriksaan'],
+            'revisi' => ['Diajukan', 'Diajukan Ulang', 'Dalam Pemeriksaan'],
+            'kunci' => ['Disetujui'],
+            'buka' => ['Disetujui', 'Dikunci', 'Dikonsolidasikan'],
+        ];
+        if (!in_array($rep->status, $allowedFrom[$action], true)) {
+            return response()->json(['message' => "Laporan berstatus {$rep->status}, aksi ini tidak dapat dilakukan. Muat ulang halaman."], 422);
+        }
 
         $statusMap = [
             'mulai' => 'Dalam Pemeriksaan',
@@ -242,6 +234,12 @@ class ReportController extends Controller
         $rep->delete();
 
         SimariService::log($request->user(), 'Hapus Data', "Laporan {$orgName} {$year}", $prevStatus, 'dihapus');
+        SimariService::notify(
+            'Laporan dihapus Super Admin',
+            "Laporan {$orgName} {$year} dihapus. Data terbuka kembali dan laporan dapat diajukan ulang.",
+            '/unit/laporan',
+            ['role' => 'user', 'orgId' => $rep->org_id]
+        );
 
         return response()->json(['ok' => true]);
     }

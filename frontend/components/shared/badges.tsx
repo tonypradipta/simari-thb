@@ -44,13 +44,9 @@ export function RtpStatusBadge({ status }: { status: RtpStatus | 'Belum Ada RTP'
 
 export function FraudBadge() {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-risk-st/12 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-risk-st">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-risk-st/12 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-risk-st">
       <ShieldAlert className="size-3" aria-hidden />
       Fraud
     </span>
   )
-}
-
-export function PendingBadge({ children = 'Menunggu konfirmasi organisasi' }: { children?: React.ReactNode }) {
-  return <span className="inline-flex whitespace-nowrap rounded-full border border-dashed border-risk-t/50 px-2 py-0.5 text-[10px] font-medium text-risk-t">{children}</span>
 }

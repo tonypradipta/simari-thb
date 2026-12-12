@@ -8,16 +8,17 @@ import { Button } from '@/components/ui/button'
 import { Panel, PageHeader, StatCard } from '@/components/shared/page-header'
 import { FraudBadge, RiskLevelBadge, RtpStatusBadge } from '@/components/shared/badges'
 import { SimpleSelect } from '@/components/shared/simple-select'
-import { RiskMatrix, LevelLegend } from '@/components/risk/risk-matrix'
+import { RiskMatrix, LevelLegend } from '@/components/risk-map/risk-matrix'
 import { CATEGORY_SHORT, LEVEL_HEX, LEVEL_ORDER, RISK_CATEGORIES, isFraud } from '@/lib/risk-engine'
 import { descendantIds, useOrgName, useStore } from '@/lib/store'
-import { formatDate, isOverdue, quarterOf, semesterOf } from '@/lib/format'
+import { formatDate, today } from '@/lib/format'
+import { countRtpStatuses, effectiveRtpStatus, reportDeadline, rtpTriwulan } from '@/lib/recap'
 
 const tooltipStyle = { borderRadius: 8, border: '1px solid #e1eaf2', fontSize: 12 }
 
 export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
   const store = useStore()
-  const { user, risks, rtps, reports, orgs, year, scopeOrgIds, refresh } = store
+  const { user, risks, rtps, reports, periods, orgs, year, scopeOrgIds, refresh } = store
   const orgName = useOrgName()
   const [term, setTerm] = useState('all')
   const [category, setCategory] = useState('all')
@@ -50,8 +51,7 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
     return rtps.filter((t) => {
       if (!ids.has(t.riskId)) return false
       if (term === 'all') return true
-      if (term.startsWith('s')) return semesterOf(t.startDate) === Number(term[1]) || semesterOf(t.endDate) === Number(term[1])
-      return quarterOf(t.startDate) <= Number(term[1]) && quarterOf(t.endDate) >= Number(term[1])
+      return rtpTriwulan(t) === term
     })
   }, [rtps, yearRisks, term])
 
@@ -63,11 +63,13 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
     if (a) matrixCounts[`${a.likelihood}-${a.impact}`] = (matrixCounts[`${a.likelihood}-${a.impact}`] ?? 0) + 1
   })
 
-  const overdue = termRtps.filter((t) => t.status === 'Terlambat' || isOverdue(t.endDate, t.status))
+  const overdue = termRtps.filter((t) => effectiveRtpStatus(t) === 'Terlambat')
+  const rtpCounts = countRtpStatuses(termRtps)
+  const deadline = reportDeadline(periods, year, today())
   const withoutRtp = yearRisks.filter((r) => {
     const lvl = current(r)?.level
     const needs = (lvl && ['Sangat Tinggi', 'Tinggi', 'Sedang'].includes(lvl)) || isFraud(r.category, r.fraudIndicator)
-    return needs && !rtps.some((t) => t.riskId === r.id)
+    return needs && !rtps.some((t) => t.riskId === r.id && t.status !== 'Dibatalkan')
   })
   const fraud = yearRisks.filter((r) => isFraud(r.category, r.fraudIndicator))
   const top = [...yearRisks].sort((a, b) => (current(b)?.score ?? 0) - (current(a)?.score ?? 0)).slice(0, 6)
@@ -87,7 +89,7 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
         actions={
           <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
             {mode === 'company' && <SimpleSelect size="sm" ariaLabel="Filter divisi" className="w-full sm:w-52" value={unit} onChange={setUnit} options={[{ value: 'all', label: 'Semua divisi' }, ...units]} />}
-            <SimpleSelect size="sm" ariaLabel="Filter triwulan" className="w-full sm:w-40" value={term} onChange={setTerm} options={[{ value: 'all', label: 'Sepanjang tahun' }, { value: 'q1', label: 'Triwulan I' }, { value: 'q2', label: 'Triwulan II' }, { value: 'q3', label: 'Triwulan III' }, { value: 'q4', label: 'Triwulan IV' }]} />
+            <SimpleSelect size="sm" ariaLabel="Filter triwulan" className="w-full sm:w-40" value={term} onChange={setTerm} options={[{ value: 'all', label: 'Sepanjang tahun' }, { value: 'I', label: 'Triwulan I' }, { value: 'II', label: 'Triwulan II' }, { value: 'III', label: 'Triwulan III' }, { value: 'IV', label: 'Triwulan IV' }]} />
             <SimpleSelect size="sm" ariaLabel="Filter kategori" className="w-full sm:w-44" value={category} onChange={setCategory} options={[{ value: 'all', label: 'Semua kategori' }, ...RISK_CATEGORIES]} />
           </div>
         }
@@ -101,7 +103,7 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
               <span className="text-lg font-semibold">{myReport.status}</span>
             </div>
             <p className="text-xs leading-relaxed text-primary-foreground/75">
-              {myReport.status === 'Perlu Revisi' ? myReport.revisionComments : 'Batas pengajuan laporan: 31 Maret 2026. Pastikan seluruh risiko telah dinilai dan memiliki RTP.'}
+              {myReport.status === 'Perlu Revisi' ? myReport.revisionComments : `${deadline ? `Batas pengajuan laporan: ${formatDate(deadline)}. ` : ''}Pastikan seluruh risiko telah dinilai dan memiliki RTP.`}
             </p>
           </div>
           <Button render={<Link href="/unit/laporan" />} variant="secondary" className="shrink-0">
@@ -119,11 +121,12 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
         <StatCard tone="sr" label="Sangat Rendah" value={byLevel[4].count} />
       </div>
 
-      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Total RTP" value={termRtps.length} icon={ShieldCheck} />
-        <StatCard label="RTP Berjalan" value={termRtps.filter((t) => t.status === 'Berjalan').length} />
-        <StatCard label="RTP Selesai" value={termRtps.filter((t) => t.status === 'Selesai').length} />
-        <StatCard label="RTP Terlambat" value={overdue.length} icon={AlertTriangle} />
+      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+        <StatCard label="Total RTP" value={termRtps.length} icon={ShieldCheck} hint={rtpCounts.Dibatalkan > 0 ? `Termasuk ${rtpCounts.Dibatalkan} dibatalkan` : undefined} />
+        <StatCard label="RTP Belum Dimulai" value={rtpCounts['Belum Dimulai']} />
+        <StatCard label="RTP Berjalan" value={rtpCounts.Berjalan} />
+        <StatCard label="RTP Selesai" value={rtpCounts.Selesai} />
+        <StatCard label="RTP Terlambat" value={rtpCounts.Terlambat} icon={AlertTriangle} />
         <StatCard label="Belum Ada RTP" value={withoutRtp.length} hint="Risiko wajib perlakuan" />
         <StatCard label="Risiko Fraud" value={fraud.length} icon={ShieldAlert} hint="Zero tolerance" />
       </div>

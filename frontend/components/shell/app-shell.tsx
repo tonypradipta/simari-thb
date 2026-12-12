@@ -13,7 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SimpleSelect } from '@/components/shared/simple-select'
 import { EXTRA_CRUMBS, homeFor, navFor, type NavGroup } from '@/lib/navigation'
 import { useStore } from '@/lib/store'
-import { formatDateTime } from '@/lib/format'
+import { currentYear, formatDateTime } from '@/lib/format'
+import { periodYears, yearStatus } from '@/lib/recap'
 import { cn } from '@/lib/utils'
 import { BrandLockup, BrandMark } from './brand'
 
@@ -23,7 +24,7 @@ function SidebarNav({ groups, collapsed, onNavigate }: { groups: NavGroup[]; col
     <nav aria-label="Navigasi utama" className="flex flex-col gap-5">
       {groups.map((g) => (
         <div key={g.label} className="flex flex-col gap-1">
-          {!collapsed && <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/50">{g.label}</p>}
+          {!collapsed && <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/50">{g.label}</p>}
           {g.items.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/')
             const link = (
@@ -65,7 +66,7 @@ function NotificationBell() {
     <Popover>
       <PopoverTrigger render={<Button variant="ghost" size="icon" className="relative" aria-label={`Notifikasi, ${unread} belum dibaca`} />}>
         <Bell className="size-4.5" />
-        {unread > 0 && <span className="animate-pulse-ring absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-risk-st text-[9px] font-bold text-primary-foreground">{unread}</span>}
+        {unread > 0 && <span className="animate-pulse-ring absolute right-0 top-0 flex size-4.5 items-center justify-center rounded-full bg-risk-st text-[11px] font-bold text-primary-foreground">{unread}</span>}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[calc(100vw-2rem)] max-w-80 p-0">
         <div className="flex items-center justify-between border-b px-4 py-3">
@@ -86,7 +87,7 @@ function NotificationBell() {
                   {n.title}
                 </span>
                 <span className="text-xs leading-relaxed text-muted-foreground">{n.body}</span>
-                <span className="text-[10px] text-subtle">{formatDateTime(n.ts)}</span>
+                <span className="text-[11px] text-subtle">{formatDateTime(n.ts)}</span>
               </button>
             </li>
           ))}
@@ -155,20 +156,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const groups = navFor(user.role)
-  const years = [
-    ...new Set([
-      2024,
-      2025,
-      2026,
-      2027,
-      year,
-      ...periods.filter((p) => p.type === 'tahunan').map((p) => p.year),
-      ...risks.map((r) => r.year),
-      ...reports.map((r) => r.year),
-      ...contexts.map((c) => c.year),
-    ]),
-  ].sort((a, b) => b - a)
-  const activePeriod = periods.find((p) => p.type === 'tahunan' && p.year === year)
+  const years = periodYears(currentYear(), [
+    year,
+    ...periods.map((p) => p.year),
+    ...risks.map((r) => r.year),
+    ...reports.map((r) => r.year),
+    ...contexts.map((c) => c.year),
+  ])
 
   const sidebarInner = (isCollapsed: boolean, onNavigate?: () => void) => (
     <div className="flex h-full flex-col">
@@ -181,7 +175,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SidebarNav groups={groups} collapsed={isCollapsed} onNavigate={onNavigate} />
       </div>
       <div className="border-t border-sidebar-border p-3">
-        {!isCollapsed && <p className="px-1 pb-2 text-[10px] leading-relaxed text-sidebar-foreground/60">Perumda Air Minum Tirta Hita Buleleng</p>}
+        {!isCollapsed && <p className="px-1 pb-2 text-[11px] leading-relaxed text-sidebar-foreground/60">Perumda Air Minum Tirta Hita Buleleng</p>}
         <button
           type="button"
           onClick={() => setCollapsed((c) => !c)}
@@ -227,7 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="w-[128px] sm:w-[190px]"
                 value={String(year)}
                 onChange={(v) => setYear(Number(v))}
-                options={years.map((y) => ({ value: String(y), label: `Periode ${y}${periods.find((p) => p.type === 'tahunan' && p.year === y)?.status === 'aktif' ? ' (Aktif)' : ''}` }))}
+                options={years.map((y) => ({ value: String(y), label: `Periode ${y}${yearStatus(periods, y) === 'aktif' ? ' (Aktif)' : ''}` }))}
               />
             </div>
             <NotificationBell />
@@ -238,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
                 <span className="hidden flex-col text-left leading-tight md:flex">
                   <span className="max-w-[160px] truncate text-xs font-semibold text-foreground">{user.name}</span>
-                  <span className="max-w-[180px] truncate text-[10px] text-muted-foreground">{user.position || (user.role === 'superadmin' ? 'Super Admin' : 'User Divisi')}</span>
+                  <span className="max-w-[180px] truncate text-[11px] text-muted-foreground">{user.position || (user.role === 'superadmin' ? 'Super Admin' : 'User Divisi')}</span>
                 </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
@@ -257,7 +251,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </DropdownMenu>
           </div>
         </header>
-        {activePeriod?.status === 'ditutup' && (
+        {yearStatus(periods, year) === 'ditutup' && (
           <div className="no-print border-b bg-pale px-4 py-2 text-xs text-navy-2 sm:px-6">
             Anda melihat periode {year} yang telah ditutup. Data bersifat historis dan hanya dapat dibaca.
           </div>
@@ -311,7 +305,7 @@ function MobileBottomNav({
             href={item.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium transition-all duration-200 active:scale-95',
+              'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium transition-all duration-200 active:scale-95',
               active ? 'text-brand font-semibold' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -330,7 +324,7 @@ function MobileBottomNav({
       <button
         type="button"
         onClick={onOpenMenu}
-        className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10px] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95"
+        className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[11px] font-medium text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95"
       >
         <span className="flex h-7 w-11 items-center justify-center rounded-full">
           <Menu className="size-4" aria-hidden />

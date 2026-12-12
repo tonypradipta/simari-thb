@@ -6,6 +6,7 @@
 
 @theme inline {
   --font-sans: 'Inter', 'Inter Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-jakarta), 'Inter', ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -44,6 +45,7 @@
   --color-sky: var(--sky);
   --color-pale: var(--pale);
   --color-subtle: var(--subtle);
+  --color-action: var(--action);
   --color-risk-st: var(--risk-st);
   --color-risk-t: var(--risk-t);
   --color-risk-s: var(--risk-s);
@@ -102,6 +104,9 @@
   --sidebar-border: rgba(140, 200, 244, 0.14);
   --sidebar-ring: #55a6e8;
 
+  /* Tombol langkah krusial: biru awan dengan teks navy, beda dari biru tua tombol biasa. */
+  --action: #7cc6f7;
+
   --risk-st: #d32f2f;
   --risk-t: #ef6c00;
   --risk-s: #f2c230;
@@ -130,6 +135,18 @@
     @apply bg-background text-foreground font-sans;
     overflow-x: clip;
     -webkit-tap-highlight-color: rgba(29, 95, 145, 0.12);
+  }
+  h1,
+  h2,
+  h3,
+  [data-slot='dialog-title'],
+  [data-slot='alert-dialog-title'],
+  [data-slot='sheet-title'] {
+    @apply font-heading;
+  }
+  /* Dokumen cetak tetap satu font. */
+  .report-print :is(h1, h2, h3) {
+    @apply font-sans;
   }
   ::-webkit-scrollbar {
     width: 9px;
@@ -268,6 +285,30 @@
   body {
     background: #ffffff;
     overflow: visible !important;
+  }
+  /* Animasi masuk halaman memakai transform yang mengganggu elemen "fixed" saat dicetak. */
+  .animate-page-enter {
+    animation: none !important;
+    transform: none !important;
+  }
+  /* Laporan divisi: warna tetap tercetak, header tabel berulang, baris tidak terpotong. */
+  .report-print,
+  .report-print * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .report-print .overflow-x-auto {
+    overflow: visible !important;
+  }
+  .report-print thead {
+    display: table-header-group;
+  }
+  .report-print tr {
+    break-inside: avoid;
+  }
+  .report-print h2,
+  .report-print p {
+    break-after: avoid;
   }
   .print-area {
     box-shadow: none !important;

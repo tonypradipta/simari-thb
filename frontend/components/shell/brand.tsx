@@ -27,7 +27,7 @@ export function BrandLockup({ collapsed, tone = 'dark' }: { collapsed?: boolean;
     <div className="flex min-w-0 items-center gap-2.5">
       <BrandMark tone={tone} />
       {!collapsed && (
-        <span className={cn('text-base font-bold tracking-tight', tone === 'dark' ? 'text-primary-foreground' : 'text-navy')}>
+        <span className={cn('font-heading text-base font-bold', tone === 'dark' ? 'text-primary-foreground' : 'text-navy')}>
           SIMARI <span className={tone === 'dark' ? 'text-sky' : 'text-brand'}>THB</span>
         </span>
       )}

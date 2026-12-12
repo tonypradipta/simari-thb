@@ -1,12 +1,14 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { StoreProvider } from '@/lib/store'
 import './globals.css'
 
 const _inter = Inter({ subsets: ['latin'] })
+// Judul dan angka statistik; isi, tabel, dan form tetap Inter.
+const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta' })
 
 export const metadata: Metadata = {
   title: {
@@ -32,7 +34,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" className="bg-background">
+    <html lang="id" className={`${jakarta.variable} bg-background`}>
       <body className="font-sans antialiased">
         <StoreProvider>
           <TooltipProvider>{children}</TooltipProvider>

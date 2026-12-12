@@ -1,4 +1,4 @@
-import { ReviewDetailView } from '@/components/admin/reviews-view'
+import { ReviewDetailView } from '@/components/admin/review-detail-view'
 
 export const metadata = { title: 'Detail Pemeriksaan Laporan' }
 

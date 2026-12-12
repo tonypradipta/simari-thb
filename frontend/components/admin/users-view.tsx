@@ -21,6 +21,7 @@ type UserFormState = AppUser & { password?: string; isNew?: boolean }
 const emptyUser = (defaultOrgId: string): UserFormState => ({
   id: '',
   nip: '',
+  phone: '',
   name: '',
   email: '',
   role: 'user',
@@ -50,7 +51,7 @@ export function UsersView() {
       if (roleFilter !== 'all' && u.role !== roleFilter) return false
       if (statusFilter === 'active' && !u.active) return false
       if (statusFilter === 'inactive' && u.active) return false
-      if (query && ![u.name, u.email, u.nip, u.position, orgName(u.orgId)].some((v) => v.toLowerCase().includes(query))) {
+      if (query && ![u.name, u.email, u.nip, u.phone, u.position, orgName(u.orgId)].some((v) => v.toLowerCase().includes(query))) {
         return false
       }
       return true
@@ -83,6 +84,7 @@ export function UsersView() {
       await saveUser({
         id: form.id || uid('u'),
         nip: isSuperAdmin ? '' : form.nip.trim(),
+        phone: isSuperAdmin ? '' : form.phone.trim(),
         name: isSuperAdmin ? 'Super Admin' : form.name.trim(),
         email: form.email.trim(),
         role: form.role,
@@ -114,7 +116,8 @@ export function UsersView() {
         ) : (
           <div className="flex flex-col gap-0.5">
             <span className="font-medium text-foreground">{u.name}</span>
-            <span className="text-[11px] text-muted-foreground">{u.email} · NIP {u.nip || '-'}</span>
+            <span className="text-[11px] text-muted-foreground">{u.email}</span>
+            <span className="text-[11px] text-muted-foreground">NIK {u.nip || '-'} · HP {u.phone || '-'}</span>
           </div>
         ),
     },
@@ -239,7 +242,7 @@ export function UsersView() {
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari nama, email, NIP, jabatan, atau divisi..."
+              placeholder="Cari nama, email, NIK, no. HP, jabatan, atau divisi..."
               className="pl-9"
               aria-label="Cari pengguna"
             />
@@ -291,9 +294,14 @@ export function UsersView() {
                 <Input id="u-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="divisi@thb.id" />
               </Field>
               {form.role !== 'superadmin' && (
-                <Field label="NIP" htmlFor="u-nip">
-                  <Input id="u-nip" value={form.nip} onChange={(e) => setForm({ ...form, nip: e.target.value })} />
-                </Field>
+                <>
+                  <Field label="NIK" htmlFor="u-nip">
+                    <Input id="u-nip" value={form.nip} onChange={(e) => setForm({ ...form, nip: e.target.value })} />
+                  </Field>
+                  <Field label="No. HP" htmlFor="u-phone">
+                    <Input id="u-phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                  </Field>
+                </>
               )}
               <Field label="Peran" htmlFor="u-role" required>
                 <SimpleSelect

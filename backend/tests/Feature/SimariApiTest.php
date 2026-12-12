@@ -6,10 +6,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\CompletesReport;
 use Tests\TestCase;
 
 class SimariApiTest extends TestCase
 {
+    use CompletesReport;
     use DatabaseTransactions;
 
     public function test_health_and_public_login_options(): void
@@ -29,6 +31,8 @@ class SimariApiTest extends TestCase
             'email' => 'distribusi@thb.id',
             'password' => 'wrongpass',
         ])->assertStatus(422);
+
+        User::where('email', 'spi@thb.id')->update(['active' => false]);
 
         $this->postJson('/api/auth/login', [
             'email' => 'spi@thb.id',
@@ -127,6 +131,7 @@ class SimariApiTest extends TestCase
         $this->deleteJson('/api/rtps/rtp-6-1')->assertStatus(422);
 
         // Submit unit report for bag-distribusi 2026
+        $this->completeReport('bag-distribusi', 2026);
         $this->postJson('/api/reports/submit', [
             'orgId' => 'bag-distribusi',
             'year' => 2026,
@@ -134,9 +139,13 @@ class SimariApiTest extends TestCase
             ->assertJsonPath('report.status', 'Diajukan');
 
         // Locked user cannot edit risk once submitted
-        $this->putJson('/api/risks/r-1/occurrence', [
-            'semester1' => 1,
-            'semester2' => 0,
+        $this->postJson('/api/incidents', [
+            'riskId' => 'r-1',
+            'triwulan' => 'I',
+            'incidentName' => 'Kejadian uji',
+            'incidentDate' => '2026-02-10',
+            'probabilityScore' => 1,
+            'impactScore' => 1,
         ])->assertStatus(403);
 
         // Admin approves & consolidates, then reopens, then user edits -> flags consolidation
@@ -161,10 +170,14 @@ class SimariApiTest extends TestCase
             ->assertJsonPath('report.changedAfterReopen', true);
 
         $this->actingAs($unitUser, 'sanctum');
-        $this->putJson('/api/risks/r-1/occurrence', [
-            'semester1' => 2,
-            'semester2' => 1,
-        ])->assertOk();
+        $this->postJson('/api/incidents', [
+            'riskId' => 'r-1',
+            'triwulan' => 'I',
+            'incidentName' => 'Kejadian uji',
+            'incidentDate' => '2026-02-10',
+            'probabilityScore' => 1,
+            'impactScore' => 1,
+        ])->assertCreated();
 
         $this->actingAs($admin, 'sanctum');
         $consolidations = $this->getJson('/api/consolidations')->assertOk()->json('data');
@@ -178,13 +191,20 @@ class SimariApiTest extends TestCase
         $unitUser = User::findOrFail('u-dst');
         $this->actingAs($unitUser, 'sanctum');
 
-        $file = UploadedFile::fake()->create('bukti.pdf', 120, 'application/pdf');
+        $file = UploadedFile::fake()->create('bukti.jpg', 120, 'image/jpeg');
         $res = $this->post('/api/attachments', [
             'riskId' => 'r-1',
             'rtpId' => 'rtp-1-1',
             'description' => 'Bukti uji upload',
             'file' => $file,
         ], ['Accept' => 'application/json'])->assertCreated();
+
+        // Bukti selain foto ditolak
+        $this->post('/api/attachments', [
+            'riskId' => 'r-1',
+            'rtpId' => 'rtp-1-1',
+            'file' => UploadedFile::fake()->create('bukti.pdf', 10, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
 
         $attId = $res->json('attachment.id');
         $this->deleteJson("/api/attachments/{$attId}")->assertOk();

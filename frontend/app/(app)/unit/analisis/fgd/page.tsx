@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { FgdAssessmentView } from '@/components/risk/fgd-view'
+import { FgdAssessmentView } from '@/components/analysis/fgd-view'
 
 export const metadata = { title: 'Penilaian FGD' }
 

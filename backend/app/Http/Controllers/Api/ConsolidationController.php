@@ -33,6 +33,14 @@ class ConsolidationController extends Controller
         ]);
 
         $year = (int) $validated['year'];
+        $readyCount = UnitReport::where('year', $year)
+            ->whereIn('org_id', $validated['orgIds'])
+            ->whereIn('status', ['Disetujui', 'Dikunci', 'Dikonsolidasikan'])
+            ->count();
+        if ($readyCount !== count(array_unique($validated['orgIds']))) {
+            return response()->json(['message' => 'Hanya laporan yang sudah disetujui yang dapat dikonsolidasikan. Muat ulang halaman.'], 422);
+        }
+
         $existingIds = ConsolidationBatch::where('year', $year)->pluck('id');
         $maxSeq = 0;
         foreach ($existingIds as $bid) {

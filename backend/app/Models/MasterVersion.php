@@ -20,6 +20,11 @@ class MasterVersion extends Model
         'editor',
     ];
 
+    public function scopeLatestFirst($query)
+    {
+        return $query->orderByDesc('effective_date')->orderByDesc('created_at');
+    }
+
     public function toFrontendArray(): array
     {
         return [

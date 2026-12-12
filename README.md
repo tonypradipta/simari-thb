@@ -23,6 +23,8 @@ simari-thb/
 └── README.md
 ```
 
+Rincian folder dan panduan mencari sumber error ada di [backend/README.md](backend/README.md) dan [frontend/README.md](frontend/README.md).
+
 ## Prasyarat
 
 Pastikan perangkat sudah memiliki:
@@ -166,6 +168,8 @@ password123
 | Perencana Teknik | `perencana@thb.id` |
 | Cabang Seririt | `seririt@thb.id` |
 | Cabang Kubutambahan | `kubutambahan@thb.id` |
+| Cabang Lovina | `lovina@thb.id` |
+| Cabang Busungbiu | `busungbiu@thb.id` |
 | SPI | `spi@thb.id` |
 | Kepala Litbang | `divisi.litbang@thb.id` |
 

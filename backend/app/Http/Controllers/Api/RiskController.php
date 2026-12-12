@@ -9,6 +9,7 @@ use App\Services\RiskEngine;
 use App\Services\SimariService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class RiskController extends Controller
 {
@@ -105,7 +106,6 @@ class RiskController extends Controller
             'owner' => ['nullable', 'string'],
             'status' => ['required', 'in:draft,aktif,arsip'],
             'controls' => ['nullable', 'array'],
-            'occurrence' => ['nullable', 'array'],
         ]);
 
         $orgId = $validated['orgId'] ?? $user->org_id;
@@ -157,7 +157,7 @@ class RiskController extends Controller
             'treated' => null,
             'evaluation' => null,
             'rca' => null,
-            'occurrence' => $validated['occurrence'] ?? ['semester1' => 0, 'semester2' => 0],
+            'occurrence' => Risk::NO_OCCURRENCE,
             'created_at_iso' => $now,
             'updated_at_iso' => $now,
         ]);
@@ -246,13 +246,23 @@ class RiskController extends Controller
         if ($deny = $this->authorizeRiskAccess($request, $risk, true)) {
             return $deny;
         }
-        if ($risk->status !== 'draft') {
-            return response()->json(['message' => 'Hanya risiko berstatus draft yang dapat dihapus.'], 422);
-        }
 
         $number = $risk->number;
+        $prevStatus = $risk->status;
+        $files = $risk->attachments()->whereNotNull('disk_path')->pluck('disk_path')->all();
+
+        // RTP, monitoring, kejadian, dan data lampiran ikut terhapus lewat foreign key cascade.
         $risk->delete();
-        SimariService::log($request->user(), 'Hapus Draft', "Risiko {$number}", 'draft', 'dihapus');
+        Storage::disk('public')->delete($files);
+
+        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::log(
+            $request->user(),
+            $prevStatus === 'draft' ? 'Hapus Draft' : 'Hapus Data',
+            "Risiko {$number}",
+            "{$prevStatus}: {$risk->event}",
+            'dihapus'
+        );
 
         return response()->json(['ok' => true]);
     }
@@ -288,7 +298,7 @@ class RiskController extends Controller
             'treated' => null,
             'evaluation' => null,
             'rca' => null,
-            'occurrence' => ['semester1' => 0, 'semester2' => 0],
+            'occurrence' => Risk::NO_OCCURRENCE,
             'created_at_iso' => $now,
             'updated_at_iso' => $now,
         ]);
@@ -476,29 +486,6 @@ class RiskController extends Controller
 
         SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
         SimariService::log($request->user(), 'Ubah Data', "RCA {$risk->number}", '-', $rca['status']);
-
-        return response()->json(['risk' => $risk->fresh()->toFrontendArray()]);
-    }
-
-    public function saveOccurrence(Request $request, string $id): JsonResponse
-    {
-        $risk = Risk::findOrFail($id);
-        if ($deny = $this->authorizeRiskAccess($request, $risk, true)) {
-            return $deny;
-        }
-
-        $validated = $request->validate([
-            'semester1' => ['required', 'integer', 'min:0'],
-            'semester2' => ['required', 'integer', 'min:0'],
-        ]);
-
-        $risk->update([
-            'occurrence' => $validated,
-            'updated_at_iso' => now()->toISOString(),
-        ]);
-
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
-        SimariService::log($request->user(), 'Ubah Data', "Kejadian risiko {$risk->number}", '-', "S1: {$validated['semester1']}, S2: {$validated['semester2']}");
 
         return response()->json(['risk' => $risk->fresh()->toFrontendArray()]);
     }

@@ -15,30 +15,21 @@ class AuthController extends Controller
     public function loginOptions(): JsonResponse
     {
         return response()->json([
-            'users' => User::orderBy('id')->get()->map->toFrontendArray()->values(),
+            'users' => User::orderBy('id')->get()->map->toPublicArray()->values(),
             'orgs' => Organization::orderBy('id')->get()->map->toFrontendArray()->values(),
         ]);
     }
 
     public function login(Request $request): JsonResponse
     {
-        $demoUserId = $request->input('demoUserId');
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string', 'min:6'],
+        ]);
 
-        if ($demoUserId) {
-            $user = User::find($demoUserId);
-            if (!$user) {
-                return response()->json(['message' => 'Akun tidak ditemukan.'], 404);
-            }
-        } else {
-            $validated = $request->validate([
-                'email' => ['required', 'email'],
-                'password' => ['required', 'string', 'min:6'],
-            ]);
-
-            $user = User::whereRaw('LOWER(email) = ?', [mb_strtolower(trim($validated['email']))])->first();
-            if (!$user || !Hash::check($validated['password'], $user->password)) {
-                return response()->json(['message' => 'Email atau kata sandi tidak sesuai.'], 422);
-            }
+        $user = User::whereRaw('LOWER(email) = ?', [mb_strtolower(trim($validated['email']))])->first();
+        if (!$user || !Hash::check($validated['password'], $user->password)) {
+            return response()->json(['message' => 'Email atau kata sandi tidak sesuai.'], 422);
         }
 
         if (!$user->active) {
@@ -83,14 +74,18 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'position' => ['nullable', 'string', 'max:255'],
             'nip' => ['nullable', 'string', 'max:64'],
+            'phone' => ['nullable', 'string', 'max:32'],
         ]);
 
         $prev = "{$user->name} ({$user->position})";
+        $prevName = $user->name;
         $user->update([
             'name' => trim($validated['name']),
             'position' => trim((string) ($validated['position'] ?? $user->position)),
             'nip' => trim((string) ($validated['nip'] ?? $user->nip)),
+            'phone' => trim((string) ($validated['phone'] ?? $user->phone)),
         ]);
+        SimariService::syncContextOwner($user, $prevName);
 
         SimariService::log($user, 'Ubah Data', 'Profil Pengguna', $prev, "{$user->name} ({$user->position})");
 

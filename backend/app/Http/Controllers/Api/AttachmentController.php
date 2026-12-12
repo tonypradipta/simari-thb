@@ -14,13 +14,8 @@ use Illuminate\Support\Facades\Storage;
 
 class AttachmentController extends Controller
 {
-    private const ALLOWED_MIMES = [
-        'application/pdf',
-        'image/png',
-        'image/jpeg',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ];
+    /** Bukti hanya berupa foto karena ditampilkan sebagai gambar pada konsolidasi laporan. */
+    private const ALLOWED_MIMES = ['image/png', 'image/jpeg'];
 
     public function index(Request $request): JsonResponse
     {
@@ -48,14 +43,18 @@ class AttachmentController extends Controller
         if (!in_array($risk->org_id, $scope, true)) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
-        if (SimariService::isLocked($user, $risk->org_id, (int) $risk->year)) {
+        // Bukti monitoring RTP mengikuti kunci Monitoring, lampiran lain mengikuti kunci laporan.
+        $locked = !empty($validated['rtpId'])
+            ? SimariService::isMonitoringLocked($user, $risk->org_id, (int) $risk->year)
+            : SimariService::isLocked($user, $risk->org_id, (int) $risk->year);
+        if ($locked) {
             return response()->json(['message' => 'Laporan periode ini sudah terkunci.'], 403);
         }
 
         $file = $request->file('file');
         $mime = $file->getMimeType() ?: $file->getClientMimeType();
         if (!in_array($mime, self::ALLOWED_MIMES, true)) {
-            return response()->json(['message' => 'Format tidak didukung. Gunakan PDF, PNG, JPG, XLSX, atau DOCX.'], 422);
+            return response()->json(['message' => 'Bukti harus berupa foto (JPG atau PNG).'], 422);
         }
 
         $id = SimariService::uid('att');

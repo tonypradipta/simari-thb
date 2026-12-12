@@ -16,6 +16,15 @@ const buttonVariants = cva(
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+        // Langkah krusial: FGD, pengajuan, pemeriksaan, konsolidasi. Pakai seperlunya.
+        action:
+          "bg-action font-semibold text-navy shadow-sm hover:bg-[color-mix(in_oklch,var(--action),var(--brand-2)_35%)] focus-visible:ring-action/50",
+        approve:
+          "bg-[#1f7a42] font-semibold text-white shadow-sm hover:bg-[#186335] focus-visible:ring-[#1f7a42]/40",
+        revise:
+          "bg-[#c2410c] font-semibold text-white shadow-sm hover:bg-[#9a3412] focus-visible:ring-[#c2410c]/40",
+        danger:
+          "bg-destructive font-semibold text-white shadow-sm hover:bg-[color-mix(in_oklch,var(--destructive),black_15%)] focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

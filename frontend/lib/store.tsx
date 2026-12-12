@@ -1,7 +1,10 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ApiError, getAuthToken, setAuthToken, simariApi } from './services/api'
+import { usePathname } from 'next/navigation'
+import { ApiError, getAuthToken, setAuthToken, simariApi, writes } from '@/lib/api'
+import { currentYear } from './format'
+import { withRecordedOccurrences, yearStatus } from './recap'
 import type {
   AppNotification,
   AppUser,
@@ -12,6 +15,7 @@ import type {
   ConsolidationBatch,
   Evaluation,
   ExistingControl,
+  MasterCriteria,
   MasterVersion,
   MonitoringEntry,
   Organization,
@@ -24,6 +28,8 @@ import type {
   Rtp,
   SystemSettings,
   UnitReport,
+  Triwulan,
+  RiskCategory,
 } from './types'
 
 interface DataState {
@@ -41,6 +47,7 @@ interface DataState {
   notifications: AppNotification[]
   contexts: RiskContext[]
   masterVersions: MasterVersion[]
+  masterCriteria: MasterCriteria
   settings: SystemSettings
 }
 
@@ -59,13 +66,12 @@ const emptyData: DataState = {
   notifications: [],
   contexts: [],
   masterVersions: [],
+  masterCriteria: {},
   settings: {
     fgdRespondents: 6,
     treatedAssessmentEnabled: false,
     autosaveDraft: true,
     maxUploadMb: 10,
-    spiApprovalRequired: false,
-    directorApprovalRequired: false,
   },
 }
 
@@ -80,26 +86,29 @@ interface StoreValue extends DataState {
   year: number
   setYear: (y: number) => void
   login: (email: string, password: string) => Promise<{ ok: boolean; user?: AppUser; message?: string }>
-  loginDemo: (userId: string) => Promise<{ ok: boolean; user?: AppUser; message?: string }>
   logout: () => Promise<void>
-  updateProfile: (patch: { name: string; position: string; nip: string }) => Promise<AppUser>
+  updateProfile: (patch: { name: string; position: string; nip: string; phone: string }) => Promise<AppUser>
   changePassword: (currentPassword: string, newPassword: string, confirmPassword: string) => Promise<{ ok: boolean; message: string }>
   refresh: () => Promise<void>
   scopeOrgIds: string[]
   isLocked: (orgId: string, year: number) => boolean
+  isMonitoringLocked: (orgId: string, year: number) => boolean
   reportFor: (orgId: string, year: number) => UnitReport | undefined
   saveRisk: (risk: Risk, isEdit?: boolean) => Promise<Risk>
   archiveRisk: (id: string) => Promise<void>
-  deleteDraftRisk: (id: string) => Promise<void>
+  deleteRisk: (id: string) => Promise<void>
   duplicateRisk: (id: string) => Promise<Risk | null>
   saveAssessment: (riskId: string, stage: AssessmentStage, a: Assessment) => Promise<Risk>
   saveControls: (riskId: string, controls: ExistingControl[]) => Promise<Risk>
   saveEvaluation: (riskId: string, e: Evaluation) => Promise<Risk>
   saveRca: (riskId: string, r: RcaRecord) => Promise<Risk>
-  saveOccurrence: (riskId: string, o: { semester1: number; semester2: number }) => Promise<Risk>
   saveRtp: (rtp: Rtp) => Promise<{ ok: boolean; message?: string }>
   deleteRtp: (id: string) => Promise<{ ok: boolean; message?: string }>
   addMonitoring: (entry: MonitoringEntry) => Promise<void>
+  updateMonitoring: (entry: MonitoringEntry) => Promise<void>
+  deleteMonitoring: (id: string) => Promise<void>
+  /** Menandai NIHIL semua risiko divisi yang belum punya catatan; mengembalikan jumlahnya. */
+  markNihil: (year: number, triwulan: Triwulan) => Promise<number>
   saveIncident: (incident: Partial<RiskIncident> & { riskId: string }, isEdit?: boolean) => Promise<RiskIncident>
   deleteIncident: (id: string) => Promise<void>
   uploadAttachment: (file: File, riskId: string, rtpId: string, description: string) => Promise<Attachment>
@@ -117,7 +126,8 @@ interface StoreValue extends DataState {
   deleteUser: (id: string) => Promise<void>
   savePeriod: (p: Period) => Promise<void>
   deletePeriod: (id: string) => Promise<void>
-  addMasterVersion: (v: MasterVersion) => Promise<void>
+  saveLikelihoodCriteria: (levels: { freq: string; pct: string }[], reason: string) => Promise<void>
+  saveImpactCriteria: (category: RiskCategory, levels: string[], reason: string) => Promise<void>
   updateSettings: (s: Partial<SystemSettings>) => Promise<void>
   markNotification: (id: string) => Promise<void>
   markAllNotifications: () => Promise<void>
@@ -141,16 +151,36 @@ export function descendantIds(orgs: Organization[], rootId: string): string[] {
 }
 
 const LOCKED_FOR_USER: ReportStatus[] = ['Diajukan', 'Dalam Pemeriksaan', 'Diajukan Ulang', 'Disetujui', 'Dikunci', 'Dikonsolidasikan']
+// Monitoring & Keterjadian Risiko tetap terbuka setelah laporan disetujui, sampai periode ditutup.
+const LOCKED_FOR_MONITORING: ReportStatus[] = ['Diajukan', 'Dalam Pemeriksaan', 'Diajukan Ulang', 'Dikunci']
+
+const REFRESH_INTERVAL_MS = 30_000
+
+function stableJson(value: unknown): string {
+  return JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  )
+}
+
+/** Pakai ulang objek lama bila isinya sama, supaya form yang sedang diisi tidak ter-reset saat penyegaran. */
+function keepUnchanged<T>(prev: T, next: T): T {
+  if (stableJson(prev) === stableJson(next)) return prev
+  if (!Array.isArray(prev) || !Array.isArray(next)) return next
+  const known = new Map(prev.map((item) => [stableJson(item), item]))
+  return next.map((item) => known.get(stableJson(item)) ?? item) as T
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<DataState>(emptyData)
   const [user, setUser] = useState<AppUser | null>(null)
   const [ready, setReady] = useState(false)
-  const [year, setYear] = useState(2026)
+  const [year, setYear] = useState(currentYear)
 
   const applyBootstrap = useCallback((payload: Awaited<ReturnType<typeof simariApi.bootstrap>>) => {
-    setUser(payload.user)
-    setData({
+    setUser((prev) => keepUnchanged<AppUser | null>(prev, payload.user))
+    const next: DataState = {
       orgs: payload.orgs,
       users: payload.users,
       periods: payload.periods,
@@ -165,7 +195,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       notifications: payload.notifications,
       contexts: payload.contexts,
       masterVersions: payload.masterVersions,
+      masterCriteria: payload.masterCriteria ?? {},
       settings: payload.settings,
+    }
+    setData((prev) => {
+      const merged = { ...next }
+      const merge = <K extends keyof DataState>(key: K) => {
+        merged[key] = keepUnchanged(prev[key], next[key])
+      }
+      ;(Object.keys(next) as (keyof DataState)[]).forEach(merge)
+      return merged
     })
   }, [])
 
@@ -208,8 +247,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [applyBootstrap, loadLoginOptions])
 
+  // Penyegaran otomatis: perubahan admin dan user saling terlihat tanpa memuat ulang halaman.
+  const signedIn = !!user
+  const syncFromServer = useCallback(async () => {
+    const token = getAuthToken()
+    if (!token || writes.pending > 0) return
+    const startedBefore = writes.started
+    try {
+      const payload = await simariApi.bootstrap()
+      if (writes.started === startedBefore && getAuthToken() === token) applyBootstrap(payload)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401 && getAuthToken() === token) {
+        setAuthToken(null)
+        setUser(null)
+        await loadLoginOptions()
+      }
+    }
+  }, [applyBootstrap, loadLoginOptions])
+
+  const pathname = usePathname()
+  useEffect(() => {
+    if (signedIn) void syncFromServer()
+  }, [pathname, signedIn, syncFromServer])
+
+  useEffect(() => {
+    if (!signedIn) return
+    const syncIfVisible = () => {
+      if (document.visibilityState === 'visible') void syncFromServer()
+    }
+    const timer = window.setInterval(syncIfVisible, REFRESH_INTERVAL_MS)
+    window.addEventListener('focus', syncIfVisible)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', syncIfVisible)
+    }
+  }, [signedIn, syncFromServer])
+
   const completeLogin = useCallback(
-    async (body: { email: string; password: string } | { demoUserId: string }) => {
+    async (body: { email: string; password: string }) => {
       try {
         const res = await simariApi.login(body)
         setAuthToken(res.token)
@@ -225,7 +300,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const login = useCallback((email: string, password: string) => completeLogin({ email, password }), [completeLogin])
-  const loginDemo = useCallback((demoUserId: string) => completeLogin({ demoUserId }), [completeLogin])
 
   const logout = useCallback(async () => {
     try {
@@ -239,7 +313,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await loadLoginOptions()
   }, [loadLoginOptions])
 
-  const updateProfile = useCallback(async (patch: { name: string; position: string; nip: string }) => {
+  const updateProfile = useCallback(async (patch: { name: string; position: string; nip: string; phone: string }) => {
     const res = await simariApi.updateProfile(patch)
     setUser(res.user)
     setData((d) => ({
@@ -268,15 +342,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [data.reports],
   )
 
-  const isLocked = useCallback(
-    (orgId: string, y: number) => {
+  const lockedByStatus = useCallback(
+    (orgId: string, y: number, lockedStatuses: ReportStatus[]) => {
       if (user?.role === 'superadmin') return false
+      if (yearStatus(data.periods, y) === 'ditutup') return true
       const unitRoot = data.orgs.find((o) => o.id === orgId)
       const reportOrg = data.reports.find((r) => r.year === y && (r.orgId === orgId || r.orgId === unitRoot?.parentId))
       if (!reportOrg) return y < 2026
-      return LOCKED_FOR_USER.includes(reportOrg.status)
+      return lockedStatuses.includes(reportOrg.status)
     },
-    [data.reports, data.orgs, user],
+    [data.reports, data.orgs, data.periods, user],
+  )
+  const isLocked = useCallback((orgId: string, y: number) => lockedByStatus(orgId, y, LOCKED_FOR_USER), [lockedByStatus])
+  const isMonitoringLocked = useCallback(
+    (orgId: string, y: number) => lockedByStatus(orgId, y, LOCKED_FOR_MONITORING),
+    [lockedByStatus],
   )
 
   const upsertLocalRisk = useCallback((saved: Risk) => {
@@ -307,13 +387,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [upsertLocalRisk],
   )
 
-  const deleteDraftRisk = useCallback(async (id: string) => {
+  const deleteRisk = useCallback(async (id: string) => {
     await simariApi.deleteRisk(id)
-    setData((d) => ({
-      ...d,
-      risks: d.risks.filter((x) => x.id !== id),
-      rtps: d.rtps.filter((t) => t.riskId !== id),
-    }))
+    setData((d) => {
+      const rtpIds = new Set(d.rtps.filter((t) => t.riskId === id).map((t) => t.id))
+      return {
+        ...d,
+        risks: d.risks.filter((x) => x.id !== id),
+        rtps: d.rtps.filter((t) => t.riskId !== id),
+        monitoring: d.monitoring.filter((m) => !rtpIds.has(m.rtpId)),
+        incidents: d.incidents.filter((i) => i.riskId !== id),
+        attachments: d.attachments.filter((a) => a.riskId !== id),
+      }
+    })
   }, [])
 
   const duplicateRisk = useCallback(
@@ -355,15 +441,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const saveRca = useCallback(
     async (riskId: string, rca: RcaRecord) => {
       const res = await simariApi.saveRca(riskId, rca)
-      upsertLocalRisk(res.risk)
-      return res.risk
-    },
-    [upsertLocalRisk],
-  )
-
-  const saveOccurrence = useCallback(
-    async (riskId: string, o: { semester1: number; semester2: number }) => {
-      const res = await simariApi.saveOccurrence(riskId, o)
       upsertLocalRisk(res.risk)
       return res.risk
     },
@@ -413,6 +490,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
+  const updateMonitoring = useCallback(async (entry: MonitoringEntry) => {
+    const res = await simariApi.updateMonitoring(entry)
+    setData((d) => ({
+      ...d,
+      monitoring: d.monitoring.map((m) => (m.id === res.entry.id ? res.entry : m)),
+      rtps: d.rtps.map((t) => (t.id === res.rtp.id ? res.rtp : t)),
+    }))
+  }, [])
+
+  const deleteMonitoring = useCallback(async (id: string) => {
+    const res = await simariApi.deleteMonitoring(id)
+    setData((d) => ({
+      ...d,
+      monitoring: d.monitoring.filter((m) => m.id !== id),
+      rtps: d.rtps.map((t) => (t.id === res.rtp.id ? res.rtp : t)),
+    }))
+  }, [])
+
+  const markNihil = useCallback(async (y: number, triwulan: Triwulan) => {
+    const res = await simariApi.markNihil(y, triwulan)
+    setData((d) => ({ ...d, incidents: [...res.incidents, ...d.incidents] }))
+    return res.incidents.length
+  }, [])
+
   const saveIncident = useCallback(
     async (incident: Partial<RiskIncident> & { riskId: string }, isEdit = false) => {
       const res = await simariApi.saveIncident(incident, isEdit)
@@ -422,7 +523,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...d,
           incidents: exists
             ? d.incidents.map((x) => (x.id === res.incident.id ? res.incident : x))
-            : [res.incident, ...d.incidents],
+            : [res.incident, ...d.incidents.filter((x) => !res.removedIds.includes(x.id))],
           risks: d.risks.map((r) => (r.id === res.risk.id ? res.risk : r)),
         }
       })
@@ -474,7 +575,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (res.report) {
         setData((d) => ({
           ...d,
-          reports: d.reports.map((r) => (r.id === res.report!.id ? res.report! : r)),
+          reports: d.reports.some((r) => r.id === res.report!.id)
+            ? d.reports.map((r) => (r.id === res.report!.id ? res.report! : r))
+            : [...d.reports, res.report!],
         }))
       }
       return { ok: true }
@@ -577,19 +680,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, periods: d.periods.filter((x) => x.id !== id) }))
   }, [])
 
-  const addMasterVersion = useCallback(async (v: MasterVersion) => {
-    const res = await simariApi.addMasterVersion(v)
-    setData((d) => ({
-      ...d,
-      masterVersions: [
-        res.masterVersion,
-        ...d.masterVersions.map((m) =>
-          m.key === res.masterVersion.key && res.masterVersion.status === 'Berlaku' && m.status === 'Berlaku'
-            ? { ...m, status: 'Tidak Berlaku' as const }
-            : m,
-        ),
-      ],
-    }))
+  const saveLikelihoodCriteria = useCallback(async (levels: { freq: string; pct: string }[], reason: string) => {
+    const res = await simariApi.saveLikelihoodCriteria(levels, reason)
+    setData((d) => ({ ...d, ...res }))
+  }, [])
+
+  const saveImpactCriteria = useCallback(async (category: RiskCategory, levels: string[], reason: string) => {
+    const res = await simariApi.saveImpactCriteria(category, levels, reason)
+    setData((d) => ({ ...d, ...res }))
   }, [])
 
   const updateSettings = useCallback(async (s: Partial<SystemSettings>) => {
@@ -627,33 +725,38 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setData((d) => ({ ...d, audit: [] }))
   }, [])
 
+  const risks = useMemo(() => withRecordedOccurrences(data.risks, data.incidents), [data.risks, data.incidents])
+
   const value: StoreValue = {
     ...data,
+    risks,
     ready,
     user,
     year,
     setYear,
     login,
-    loginDemo,
     logout,
     updateProfile,
     changePassword,
     refresh,
     scopeOrgIds,
     isLocked,
+    isMonitoringLocked,
     reportFor,
     saveRisk,
     archiveRisk,
-    deleteDraftRisk,
+    deleteRisk,
     duplicateRisk,
     saveAssessment,
     saveControls,
     saveEvaluation,
     saveRca,
-    saveOccurrence,
     saveRtp,
     deleteRtp,
     addMonitoring,
+    updateMonitoring,
+    deleteMonitoring,
+    markNihil,
     saveIncident,
     deleteIncident,
     uploadAttachment,
@@ -671,7 +774,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deleteUser,
     savePeriod,
     deletePeriod,
-    addMasterVersion,
+    saveLikelihoodCriteria,
+    saveImpactCriteria,
     updateSettings,
     markNotification,
     markAllNotifications,

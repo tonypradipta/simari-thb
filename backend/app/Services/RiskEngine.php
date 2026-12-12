@@ -52,6 +52,14 @@ class RiskEngine
         'Dikonsolidasikan',
     ];
 
+    /** Status yang juga mengunci Monitoring & Keterjadian Risiko (setelah disetujui, keduanya tetap terbuka). */
+    public const LOCKED_FOR_MONITORING = [
+        'Diajukan',
+        'Dalam Pemeriksaan',
+        'Diajukan Ulang',
+        'Dikunci',
+    ];
+
     public static function getMatrixScore(int $likelihood, int $impact): int
     {
         if (!isset(self::RISK_MATRIX[$likelihood][$impact])) {

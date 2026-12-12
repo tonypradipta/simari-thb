@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Risk extends Model
 {
+    /** Jumlah kejadian Triwulan I–IV secara berurutan. */
+    public const NO_OCCURRENCE = ['triwulan' => [0, 0, 0, 0]];
+
     public $incrementing = false;
     protected $keyType = 'string';
 
@@ -84,7 +87,7 @@ class Risk extends Model
             'treated' => $this->treated,
             'evaluation' => $this->evaluation,
             'rca' => $this->rca,
-            'occurrence' => $this->occurrence ?? ['semester1' => 0, 'semester2' => 0],
+            'occurrence' => $this->occurrence ?? self::NO_OCCURRENCE,
             'createdAt' => $this->created_at_iso,
             'updatedAt' => $this->updated_at_iso,
         ];

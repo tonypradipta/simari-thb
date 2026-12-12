@@ -5,7 +5,6 @@ import {
   CalendarRange,
   ClipboardCheck,
   Database,
-  FileStack,
   FileText,
   GitMerge,
   Grid3x3,
@@ -105,5 +104,3 @@ export function navFor(role: Role) {
 export function homeFor(role: Role) {
   return role === 'superadmin' ? '/admin/dashboard' : '/unit/dashboard'
 }
-
-export const FILE_ICON = FileStack

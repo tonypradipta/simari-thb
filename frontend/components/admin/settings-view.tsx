@@ -45,7 +45,7 @@ export function SettingsView() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Pengaturan Sistem"
-        description="Konfigurasi parameter penilaian risiko, batasan unggah dokumen, dan alur persetujuan"
+        description="Konfigurasi parameter penilaian risiko, batasan unggah dokumen, dan fitur aktif"
         actions={
           <Button className="bg-brand-gradient" disabled={saving} onClick={save}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} Simpan Pengaturan
@@ -66,7 +66,7 @@ export function SettingsView() {
                 onChange={(e) => setForm({ ...form, fgdRespondents: Number(e.target.value) })}
               />
             </Field>
-            <Field label="Batas Maksimum Ukuran Lampiran (MB)" htmlFor="set-upload" hint="Batas ukuran per berkas PDF/PNG/JPG/XLSX/DOCX (1–100 MB)">
+            <Field label="Batas Maksimum Ukuran Foto Bukti (MB)" htmlFor="set-upload" hint="Batas ukuran per foto JPG/PNG (1–100 MB)">
               <Input
                 id="set-upload"
                 type="number"
@@ -79,7 +79,7 @@ export function SettingsView() {
           </div>
         </Panel>
 
-        <Panel title="Alur Kerja & Fitur Aktif" description="Pengaturan modul tambahan dan persetujuan berjenjang">
+        <Panel title="Fitur Aktif" description="Pengaturan modul tambahan">
           <div className="flex flex-col gap-3">
             <div className="flex items-start justify-between gap-4 rounded-lg border p-3.5">
               <div className="flex flex-col gap-0.5">
@@ -100,28 +100,6 @@ export function SettingsView() {
               <Switch
                 checked={form.autosaveDraft}
                 onCheckedChange={(v) => setForm({ ...form, autosaveDraft: v })}
-              />
-            </div>
-
-            <div className="flex items-start justify-between gap-4 rounded-lg border p-3.5">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-semibold text-foreground">Wajib Reviu SPI</span>
-                <span className="text-[11px] text-muted-foreground">Menandai perlunya pemeriksaan Satuan Pengawasan Intern sebelum persetujuan akhir.</span>
-              </div>
-              <Switch
-                checked={form.spiApprovalRequired}
-                onCheckedChange={(v) => setForm({ ...form, spiApprovalRequired: v })}
-              />
-            </div>
-
-            <div className="flex items-start justify-between gap-4 rounded-lg border p-3.5">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-xs font-semibold text-foreground">Wajib Persetujuan Direksi</span>
-                <span className="text-[11px] text-muted-foreground">Menandai perlunya eskalasi keputusan tingkat Direksi untuk pengesahan laporan.</span>
-              </div>
-              <Switch
-                checked={form.directorApprovalRequired}
-                onCheckedChange={(v) => setForm({ ...form, directorApprovalRequired: v })}
               />
             </div>
           </div>

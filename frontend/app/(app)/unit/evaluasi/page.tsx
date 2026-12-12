@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { EvaluasiPage } from '@/components/risk/module-pages'
+import { EvaluasiPage } from '@/components/evaluation/evaluation-page'
 
 export const metadata = { title: 'Evaluasi Risiko' }
 

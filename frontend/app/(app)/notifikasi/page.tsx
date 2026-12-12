@@ -1,4 +1,4 @@
-import { NotificationsView } from '@/components/shared/notifications-view'
+import { NotificationsView } from '@/components/notifications/notifications-view'
 
 export const metadata = { title: 'Notifikasi' }
 

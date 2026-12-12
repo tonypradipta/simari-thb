@@ -1,188 +1,23 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Eye,
-  FileDown,
-  FileText,
-  GitMerge,
-  Loader2,
-  Paperclip,
-  Printer,
-  ShieldCheck,
-  Trash2,
-} from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, CheckCircle2, FileDown, FileText, GitMerge, Loader2, Paperclip, Printer, ShieldCheck, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { evaluateUnitChecklist } from '@/components/risk/unit-report-view'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable, type Column } from '@/components/shared/data-table'
 import { Field, PageHeader, Panel, StatCard } from '@/components/shared/page-header'
 import { SimpleSelect } from '@/components/shared/simple-select'
-import { downloadWordDoc, escapeHtml } from '@/lib/export'
+import { isPhoto, loadDocPhotos } from '@/lib/export/doc-photo'
+import { downloadWordDoc } from '@/lib/export/word'
 import { formatDateTime, formatMonthOnly, formatRtpMonths } from '@/lib/format'
 import { descendantIds, useOrgName, useStore } from '@/lib/store'
-import type { Attachment, ConsolidationBatch, MonitoringEntry, Risk, Rtp } from '@/lib/types'
+import type { ConsolidationBatch } from '@/lib/types'
 import { cn } from '@/lib/utils'
-
-interface ConsolidationGroup {
-  orgId: string
-  orgName: string
-  rows: {
-    no: number
-    risk: Risk
-    rtp?: Rtp
-    latestMon?: MonitoringEntry
-  }[]
-  attachments: Attachment[]
-}
-
-function buildConsolidationGroups({
-  orgIds,
-  batchYear,
-  orgs,
-  orgName,
-  risks,
-  rtps,
-  monitoring,
-  attachments,
-}: {
-  orgIds: string[]
-  batchYear: number
-  orgs: { id: string }[]
-  orgName: (id: string) => string
-  risks: Risk[]
-  rtps: Rtp[]
-  monitoring: MonitoringEntry[]
-  attachments: Attachment[]
-}): ConsolidationGroup[] {
-  return orgIds.map((unitId) => {
-    const scope = new Set(descendantIds(orgs as Parameters<typeof descendantIds>[0], unitId))
-    const unitRisks = risks.filter((r) => scope.has(r.orgId) && r.year === batchYear && r.status !== 'arsip')
-    const rows: ConsolidationGroup['rows'] = []
-    let counter = 1
-
-    unitRisks.forEach((risk) => {
-      const unitRtps = rtps.filter((t) => t.riskId === risk.id && t.status !== 'Dibatalkan')
-      if (unitRtps.length === 0) {
-        rows.push({ no: counter++, risk })
-      } else {
-        unitRtps.forEach((rtp) => {
-          const latestMon = monitoring.find((m) => m.rtpId === rtp.id)
-          rows.push({ no: counter++, risk, rtp, latestMon })
-        })
-      }
-    })
-
-    const unitRiskIds = new Set(unitRisks.map((r) => r.id))
-    const unitAttachments = attachments.filter((a) => scope.has(a.orgId) || unitRiskIds.has(a.riskId))
-
-    return {
-      orgId: unitId,
-      orgName: orgName(unitId),
-      rows,
-      attachments: unitAttachments,
-    }
-  })
-}
-
-function buildWordBodyHtml({
-  unitOwnerTitle,
-  year,
-  triwulan,
-  groups,
-}: {
-  unitOwnerTitle: string
-  year: number
-  triwulan: string
-  groups: ConsolidationGroup[]
-}) {
-  const tableRowsHtml = groups
-    .map((group) => {
-      const headerRow = `<tr class="section-row"><td colspan="8">${escapeHtml(group.orgName.toUpperCase())}</td></tr>`
-      if (group.rows.length === 0) {
-        return `${headerRow}<tr><td colspan="8" style="text-align:center;color:#555;">Belum ada data pengendalian risiko</td></tr>`
-      }
-      const itemRows = group.rows
-        .map(({ no, risk, rtp, latestMon }) => {
-          const controlDesc = rtp?.description || '-'
-          const pic = rtp?.pic || risk.owner || '-'
-          const indicator = rtp?.outputIndicator || 'Laporan'
-          const targetTime = rtp ? formatRtpMonths(rtp.target, rtp.startDate, rtp.endDate) : '-'
-          const actualTime = latestMon?.actualDate ? formatMonthOnly(latestMon.actualDate) : '-'
-          const obstacles = latestMon?.obstacles && latestMon.obstacles !== '-' ? latestMon.obstacles : '-'
-
-          return `<tr>
-            <td style="text-align:center;">${no}</td>
-            <td>${escapeHtml(risk.event)}</td>
-            <td>${escapeHtml(controlDesc)}</td>
-            <td>${escapeHtml(pic)}</td>
-            <td style="text-align:center;">${escapeHtml(indicator)}</td>
-            <td style="text-align:center;">${escapeHtml(targetTime)}</td>
-            <td style="text-align:center;">${escapeHtml(actualTime)}</td>
-            <td>${escapeHtml(obstacles)}</td>
-          </tr>`
-        })
-        .join('')
-      return `${headerRow}${itemRows}`
-    })
-    .join('')
-
-  const docsHtml = groups
-    .filter((g) => g.attachments.length > 0)
-    .map((group) => {
-      const items = group.attachments
-        .map((att, idx) => `<li>${idx + 1}. ${escapeHtml(att.description || att.name)} (${escapeHtml(att.name)})</li>`)
-        .join('')
-      return `<div class="doc-section">
-        <div class="doc-title">Dokumentasi ${escapeHtml(group.orgName)}</div>
-        <ol style="margin:0;padding-left:16pt;">${items}</ol>
-      </div>`
-    })
-    .join('')
-
-  return `
-    <h1>DAFTAR PEMANTAUAN KEGIATAN PENGENDALIAN</h1>
-    <table class="meta-table">
-      <tr><td style="width:170pt;font-weight:bold;">Nama Unit Pemilik Resiko</td><td>: ${escapeHtml(unitOwnerTitle)}</td></tr>
-      <tr><td style="font-weight:bold;">Tahun</td><td>: ${escapeHtml(year)}</td></tr>
-      <tr><td style="font-weight:bold;">Triwulan</td><td>: ${escapeHtml(triwulan)}</td></tr>
-    </table>
-    <table class="main-table">
-      <thead>
-        <tr>
-          <th style="width:28pt;">No</th>
-          <th>Pernyataan Risiko</th>
-          <th>Kegiatan Pengendalian</th>
-          <th>Penanggung Jawab</th>
-          <th style="width:72pt;">Indikator Keluaran</th>
-          <th style="width:80pt;">Target Waktu</th>
-          <th style="width:80pt;">Realisasi Waktu</th>
-          <th>Hambatan / Kendala</th>
-        </tr>
-        <tr>
-          <th class="col-num">1</th>
-          <th class="col-num">2</th>
-          <th class="col-num">3</th>
-          <th class="col-num">4</th>
-          <th class="col-num">5</th>
-          <th class="col-num">6</th>
-          <th class="col-num">7</th>
-          <th class="col-num">8</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${tableRowsHtml || '<tr><td colspan="8" style="text-align:center;">Tidak ada data konsolidasi.</td></tr>'}
-      </tbody>
-    </table>
-    ${docsHtml}
-  `
-}
+import { buildConsolidationGroups, buildWordBodyHtml, type ConsolidationGroup } from '@/components/admin/consolidation-document'
 
 type ConsolidationDisplayStatus = 'Belum Diperiksa' | 'Disetujui' | 'Perlu Revisi'
 
@@ -193,7 +28,7 @@ function toConsolidationDisplayStatus(status: string): ConsolidationDisplayStatu
 }
 
 export function ConsolidationsView() {
-  const { ready, year, orgs, risks, rtps, monitoring, attachments, contexts, reports, consolidations, createConsolidation, deleteConsolidation, deleteReport, logExport } = useStore()
+  const { ready, year, orgs, risks, rtps, monitoring, attachments, reports, consolidations, createConsolidation, deleteConsolidation, deleteReport, logExport } = useStore()
   const orgName = useOrgName()
 
   const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([])
@@ -217,18 +52,9 @@ export function ConsolidationsView() {
         const unitRtpIds = new Set(unitRtps.map((t) => t.id))
         const unitMonitoring = monitoring.filter((m) => unitRtpIds.has(m.rtpId))
         const monCount = unitMonitoring.length
-        const docCount = attachments.filter((a) => scope.has(a.orgId) || unitRiskIds.has(a.riskId)).length
-        const unitContext = contexts.find((c) => c.orgId === org.id && c.year === year)
+        const docCount = attachments.filter((a) => unitRiskIds.has(a.riskId) && isPhoto(a)).length
 
-        const autoChecks = evaluateUnitChecklist({
-          context: unitContext,
-          unitRisks,
-          unitRtps,
-          unitMonitoring,
-          unitAttachmentsCount: docCount,
-        })
-        const isComplete = autoChecks.every((c) => c.ok)
-        if (!rep || rep.status === 'Draft' || !isComplete) {
+        if (!rep || rep.status === 'Draft') {
           return null
         }
 
@@ -246,7 +72,7 @@ export function ConsolidationsView() {
         }
       })
       .filter((u): u is NonNullable<typeof u> => u !== null)
-  }, [reportingUnits, reports, orgs, risks, rtps, monitoring, attachments, contexts, year])
+  }, [reportingUnits, reports, orgs, risks, rtps, monitoring, attachments, year])
 
   const activePreviewBatch = useMemo(
     () => consolidations.find((c) => c.id === previewBatchId) ?? consolidations[0] ?? null,
@@ -266,6 +92,18 @@ export function ConsolidationsView() {
       attachments,
     })
   }, [activePreviewBatch, orgs, orgName, risks, rtps, monitoring, attachments])
+
+  const [photos, setPhotos] = useState<Record<string, string | null>>({})
+  useEffect(() => {
+    let active = true
+    loadDocPhotos(previewGroups.flatMap((g) => g.docs.map((d) => d.attachment))).then((loaded) => {
+      if (active) setPhotos(loaded)
+    })
+    return () => {
+      active = false
+    }
+  }, [previewGroups])
+  const photosLoading = previewGroups.some((g) => g.docs.some((d) => photos[d.attachment.id] === undefined))
 
   if (!ready) return null
 
@@ -308,7 +146,7 @@ export function ConsolidationsView() {
     }
   }
 
-  const exportWordBatch = (batch: ConsolidationBatch) => {
+  const exportWordBatch = async (batch: ConsolidationBatch) => {
     const groups = buildConsolidationGroups({
       orgIds: batch.orgIds,
       batchYear: batch.year,
@@ -319,11 +157,13 @@ export function ConsolidationsView() {
       monitoring,
       attachments,
     })
+    const wordPhotos = await loadDocPhotos(groups.flatMap((g) => g.docs.map((d) => d.attachment)))
     const html = buildWordBodyHtml({
       unitOwnerTitle: unitOwnerTitle.trim() || 'PERUMDA AIR MINUM TIRTA HITA BULELENG',
       year: batch.year,
       triwulan,
       groups,
+      photos: wordPhotos,
     })
     const filename = `DAFTAR PEMANTAUAN KEGIATAN PENGENDALIAN Triwulan ${triwulan} ${batch.year}.doc`
     downloadWordDoc(filename, html)
@@ -337,7 +177,7 @@ export function ConsolidationsView() {
       key: 'id',
       header: 'ID Batch',
       sortValue: (c) => c.id,
-      cell: (c) => <span className="font-mono text-xs font-semibold text-brand">{c.id}</span>,
+      cell: (c) => <span className="tabular-nums text-xs font-semibold text-brand">{c.id}</span>,
     },
     {
       key: 'year',
@@ -390,14 +230,7 @@ export function ConsolidationsView() {
       headClassName: 'w-72 text-right',
       className: 'text-right whitespace-nowrap',
       cell: (c) => (
-        <div className="flex items-center justify-end gap-1.5">
-          <Button
-            size="sm"
-            variant={activePreviewBatch?.id === c.id ? 'default' : 'outline'}
-            onClick={() => setPreviewBatchId(c.id)}
-          >
-            <Eye /> Pratinjau
-          </Button>
+        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="outline" onClick={() => exportWordBatch(c)}>
             <FileDown /> Unduh Word
           </Button>
@@ -438,7 +271,7 @@ export function ConsolidationsView() {
               <Button variant="outline" size="sm" disabled={readyCount === 0} onClick={selectAllEligible}>
                 Pilih Semua Siap
               </Button>
-              <Button size="sm" className="bg-brand-gradient" disabled={selectedOrgIds.length === 0 || creating} onClick={runConsolidation}>
+              <Button size="sm" variant="action" disabled={selectedOrgIds.length === 0 || creating} onClick={runConsolidation}>
                 {creating ? <Loader2 className="animate-spin" /> : <GitMerge />} Buat Batch Konsolidasi
               </Button>
             </div>
@@ -497,7 +330,7 @@ export function ConsolidationsView() {
                           <span className="tabular-nums">{u.monCount} Realisasi</span>
                           <span>·</span>
                           <span className="inline-flex items-center gap-0.5 tabular-nums">
-                            <Paperclip className="size-3" /> {u.docCount} Lampiran
+                            <Paperclip className="size-3" /> {u.docCount} Foto
                           </span>
                         </div>
                       </div>
@@ -537,10 +370,15 @@ export function ConsolidationsView() {
           </div>
         </Panel>
 
-        <Panel title="Riwayat Batch Konsolidasi" bodyClassName="p-0">
+        <Panel
+          title="Riwayat Batch Konsolidasi"
+          description={consolidations.length > 1 ? 'Klik baris untuk menampilkan batch tersebut pada pratinjau di bawah' : undefined}
+          bodyClassName="p-0">
           <DataTable
             columns={columns}
             rows={consolidations}
+            onRowClick={(c) => setPreviewBatchId(c.id)}
+            rowClassName={(c) => (consolidations.length > 1 && c.id === activePreviewBatch?.id ? 'bg-pale' : '')}
             emptyTitle="Belum ada batch konsolidasi"
             emptyDescription="Pilih divisi yang sudah disetujui/dikunci di atas untuk menghasilkan batch konsolidasi format Word."
           />
@@ -554,8 +392,8 @@ export function ConsolidationsView() {
           className="print:border-0 print:shadow-none"
           actions={
             <div className="no-print flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => window.print()}>
-                <Printer /> Cetak
+              <Button variant="outline" size="sm" disabled={photosLoading} onClick={() => window.print()}>
+                {photosLoading ? <Loader2 className="animate-spin" /> : <Printer />} {photosLoading ? 'Memuat foto...' : 'Cetak / PDF'}
               </Button>
               <Button size="sm" className="bg-brand-gradient" onClick={() => exportWordBatch(activePreviewBatch)}>
                 <FileDown /> Unduh Word (.doc)
@@ -572,7 +410,7 @@ export function ConsolidationsView() {
           }
         >
           <div className="rounded-lg border bg-white p-6 text-black print:border-0 print:p-0">
-            <h2 className="mb-4 text-center text-sm font-bold uppercase tracking-wide">
+            <h2 className="font-sans mb-4 text-center text-sm font-bold uppercase tracking-wide">
               DAFTAR PEMANTAUAN KEGIATAN PENGENDALIAN
             </h2>
 
@@ -620,28 +458,12 @@ export function ConsolidationsView() {
               </table>
             </div>
 
-            {previewGroups.some((g) => g.attachments.length > 0) && (
-              <div className="mt-6 flex flex-col gap-4 border-t border-black pt-4 text-xs">
+            {previewGroups.some((g) => g.docs.length > 0) && (
+              <div className="mt-6 flex flex-col gap-6 border-t border-black pt-4 text-xs print:block print:space-y-6">
                 {previewGroups
-                  .filter((g) => g.attachments.length > 0)
+                  .filter((g) => g.docs.length > 0)
                   .map((group) => (
-                    <div key={group.orgId} className="flex flex-col gap-1.5">
-                      <span className="font-bold">Dokumentasi {group.orgName}</span>
-                      <ol className="list-inside list-decimal space-y-1 pl-1">
-                        {group.attachments.map((att) => (
-                          <li key={att.id}>
-                            {att.description || att.name}{' '}
-                            {att.url ? (
-                              <a href={att.url} target="_blank" rel="noreferrer" className="text-brand underline">
-                                ({att.name})
-                              </a>
-                            ) : (
-                              <span className="text-neutral-600">({att.name})</span>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
+                    <GroupDocs key={group.orgId} group={group} photos={photos} />
                   ))}
               </div>
             )}
@@ -738,5 +560,39 @@ function GroupRows({ group }: { group: ConsolidationGroup }) {
         ))
       )}
     </>
+  )
+}
+
+/** Foto seragam 4:3 (8 x 6 cm di kertas), tiga per baris. */
+function GroupDocs({ group, photos }: { group: ConsolidationGroup; photos: Record<string, string | null> }) {
+  return (
+    <div className="flex flex-col gap-3 print:block print:space-y-3">
+      <p className="break-after-avoid font-bold">Dokumentasi {group.orgName}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-[repeat(3,8cm)]">
+        {group.docs.map(({ number, caption, attachment }) => {
+          const src = photos[attachment.id]
+          return (
+            <figure key={attachment.id} className="flex break-inside-avoid flex-col gap-1.5">
+              {src ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={src} alt={caption} className="aspect-[4/3] w-full border border-neutral-300 object-cover" />
+              ) : (
+                <div
+                  className={cn(
+                    'flex aspect-[4/3] w-full items-center justify-center border border-neutral-300 text-neutral-600',
+                    src === undefined && 'animate-pulse bg-neutral-100',
+                  )}
+                >
+                  {src === null && 'Berkas foto tidak tersedia'}
+                </div>
+              )}
+              <figcaption className="leading-snug">
+                <strong className="tabular-nums">{number}</strong> {caption}
+              </figcaption>
+            </figure>
+          )
+        })}
+      </div>
+    </div>
   )
 }

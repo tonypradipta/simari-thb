@@ -1,4 +1,4 @@
-import { ContextView } from '@/components/risk/context-view'
+import { ContextView } from '@/components/context/context-view'
 
 export const metadata = { title: 'Konteks Manajemen Risiko' }
 

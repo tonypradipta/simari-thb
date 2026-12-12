@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable, type Column } from '@/components/shared/data-table'
 import { PageHeader, Panel, StatCard } from '@/components/shared/page-header'
 import { SimpleSelect } from '@/components/shared/simple-select'
-import { downloadCsv } from '@/lib/export'
+import { downloadCsv } from '@/lib/export/csv'
 import { formatDateTime } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import type { AuditLog } from '@/lib/types'
@@ -87,7 +87,7 @@ export function AuditTrailView() {
       cell: (a) => (
         <div className="flex flex-col gap-0.5">
           <span className="font-medium text-foreground">{a.userName}</span>
-          <span className={cn('text-[10px] font-semibold uppercase tracking-wide', a.role === 'superadmin' ? 'text-brand' : 'text-muted-foreground')}>
+          <span className={cn('text-[11px] font-semibold uppercase tracking-wide', a.role === 'superadmin' ? 'text-brand' : 'text-muted-foreground')}>
             {a.role === 'superadmin' ? 'Super Admin' : 'User Divisi'}
           </span>
         </div>

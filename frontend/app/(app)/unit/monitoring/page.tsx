@@ -1,7 +1,12 @@
-import { MonitoringView } from '@/components/risk/monitoring-view'
+import { Suspense } from 'react'
+import { MonitoringView } from '@/components/monitoring/monitoring-view'
 
 export const metadata = { title: 'Monitoring Pengendalian' }
 
 export default function Page() {
-  return <MonitoringView mode="unit" />
+  return (
+    <Suspense>
+      <MonitoringView mode="unit" />
+    </Suspense>
+  )
 }

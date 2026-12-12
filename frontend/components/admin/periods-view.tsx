@@ -65,7 +65,29 @@ function inferTriwulanKey(p: Pick<Period, 'label' | 'openDate'>): TriwulanPeriod
   return 'IV'
 }
 
+const MIN_YEAR = 2020
+const MAX_YEAR = 2100
+
+const autoName = (label: string, year: number) => `Pelaporan ${label} ${year}`
+
+/** Pindahkan periode ke tahun lain; nama ikut berubah hanya bila masih memuat tahun lama. */
+function withYear(p: Period, nextYear: number): Period {
+  const shift = (date: string) => {
+    const y = Number(date.slice(0, 4))
+    return y ? `${y + nextYear - p.year}${date.slice(4)}` : date
+  }
+  return {
+    ...p,
+    year: nextYear,
+    name: p.name.replace(String(p.year), String(nextYear)),
+    openDate: shift(p.openDate),
+    closeDate: shift(p.closeDate),
+    deadline: shift(p.deadline),
+  }
+}
+
 const PERIOD_TYPES: { value: PeriodType; label: string }[] = [
+  { value: 'tahunan', label: 'Tahunan' },
   { value: 'triwulan', label: 'Triwulan' },
 ]
 
@@ -78,7 +100,7 @@ const emptyPeriod = (adminName: string, year: number): Period => {
   const tw = TRIWULAN_PERIOD_OPTIONS[0]
   return {
     id: '',
-    name: `Pelaporan ${tw.label} ${year}`,
+    name: autoName(tw.label, year),
     year,
     type: 'triwulan',
     label: tw.label,
@@ -96,6 +118,7 @@ export function PeriodsView() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [typeFilter, setTypeFilter] = useState('all')
   const [form, setForm] = useState<Period | null>(null)
+  const [yearText, setYearText] = useState('')
   const [confirmDelete, setConfirmDelete] = useState<Period | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -122,9 +145,10 @@ export function PeriodsView() {
       setError('Nama periode dan batas pengajuan (deadline) wajib diisi.')
       return
     }
-    const twKey = inferTriwulanKey(form)
-    const twOpt = TRIWULAN_PERIOD_OPTIONS.find((o) => o.key === twKey) ?? TRIWULAN_PERIOD_OPTIONS[0]
-    const periodYear = form.year || year
+    if (Number(yearText) !== form.year) {
+      setError(`Tahun harus antara ${MIN_YEAR} dan ${MAX_YEAR}.`)
+      return
+    }
     setSaving(true)
     setError('')
     try {
@@ -132,11 +156,6 @@ export function PeriodsView() {
         ...form,
         id: form.id || uid('p'),
         name: form.name.trim(),
-        year: periodYear,
-        type: 'triwulan',
-        label: twOpt.label,
-        openDate: `${periodYear}-${twOpt.startMonth}`,
-        closeDate: `${periodYear}-${twOpt.endMonth}`,
         admin: form.admin.trim() || user.name,
       })
       toast.success(form.id ? 'Periode diperbarui' : 'Periode ditambahkan')
@@ -214,6 +233,7 @@ export function PeriodsView() {
             onClick={(e) => {
               e.stopPropagation()
               setError('')
+              setYearText(String(p.year))
               setForm({ ...p })
             }}
           >
@@ -246,6 +266,7 @@ export function PeriodsView() {
             className="bg-brand-gradient"
             onClick={() => {
               setError('')
+              setYearText(String(year))
               setForm(emptyPeriod(user.name, year))
             }}
           >
@@ -302,7 +323,21 @@ export function PeriodsView() {
                   placeholder="Masukkan nama periode pelaporan"
                 />
               </Field>
-              <Field label="Jenis (Triwulan)" htmlFor="p-type" required className="sm:col-span-2">
+              <Field label="Tahun" htmlFor="p-year" required>
+                <Input
+                  id="p-year"
+                  type="number"
+                  min={MIN_YEAR}
+                  max={MAX_YEAR}
+                  value={yearText}
+                  onChange={(e) => {
+                    setYearText(e.target.value)
+                    const y = Number(e.target.value)
+                    if (Number.isInteger(y) && y >= MIN_YEAR && y <= MAX_YEAR) setForm(withYear(form, y))
+                  }}
+                />
+              </Field>
+              {form.type === 'triwulan' && <Field label="Jenis (Triwulan)" htmlFor="p-type" required>
                 <SimpleSelect
                   id="p-type"
                   value={inferTriwulanKey(form)}
@@ -313,6 +348,7 @@ export function PeriodsView() {
                       ...form,
                       type: 'triwulan',
                       label: tw.label,
+                      name: form.name === autoName(form.label, form.year) ? autoName(tw.label, yr) : form.name,
                       openDate: `${yr}-${tw.startMonth}`,
                       closeDate: `${yr}-${tw.endMonth}`,
                       deadline: form.id ? form.deadline : tw.defaultDeadline(yr),
@@ -320,7 +356,7 @@ export function PeriodsView() {
                   }}
                   options={TRIWULAN_PERIOD_OPTIONS.map((o) => ({ value: o.key, label: o.display }))}
                 />
-              </Field>
+              </Field>}
               <Field label="Status" htmlFor="p-status" required>
                 <SimpleSelect
                   id="p-status"

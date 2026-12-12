@@ -1,4 +1,4 @@
-import { RiskRegisterList } from '@/components/risk/risk-register-list'
+import { RiskRegisterList } from '@/components/register/risk-register-list'
 
 export const metadata = { title: 'Risk Register' }
 

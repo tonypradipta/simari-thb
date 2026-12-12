@@ -59,7 +59,7 @@ export function ConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel>Batal</AlertDialogCancel>
           <AlertDialogAction
-            variant={destructive ? 'destructive' : 'default'}
+            variant={destructive ? 'danger' : 'default'}
             disabled={requireReason && reason.trim().length < 5}
             onClick={() => {
               onConfirm(reason.trim())

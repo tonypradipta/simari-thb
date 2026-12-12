@@ -136,7 +136,7 @@ export function DataTable<T extends { id: string }>({
                   )}
                 >
                   {c.header && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                       {c.header}
                     </span>
                   )}

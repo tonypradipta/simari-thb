@@ -6,6 +6,8 @@ use App\Models\AppNotification;
 use App\Models\AuditLog;
 use App\Models\ConsolidationBatch;
 use App\Models\Organization;
+use App\Models\Period;
+use App\Models\RiskContext;
 use App\Models\UnitReport;
 use App\Models\User;
 use Illuminate\Support\Str;
@@ -48,10 +50,49 @@ class SimariService
         return self::descendantIds($user->org_id);
     }
 
+    /** Samakan Pemilik Risiko pada Konteks yang belum terkunci saat nama/jabatan akun berubah. */
+    public static function syncContextOwner(User $user, string $previousName): void
+    {
+        if ($user->role !== 'user') {
+            return;
+        }
+
+        RiskContext::where('org_id', $user->org_id)
+            ->where('owner', $previousName)
+            ->get()
+            ->reject(fn (RiskContext $ctx) => self::isLocked($user, $ctx->org_id, (int) $ctx->year))
+            ->each(fn (RiskContext $ctx) => $ctx->update(['owner' => $user->name, 'owner_position' => $user->position]));
+    }
+
+    /** Periode ditutup: ikut periode tahunan; tanpa periode tahunan, semua periode tahun itu harus ditutup. */
+    public static function isPeriodClosed(int $year): bool
+    {
+        $periods = Period::where('year', $year)->get();
+        $annual = $periods->firstWhere('type', 'tahunan');
+        $relevant = $annual ? collect([$annual]) : $periods;
+
+        return $relevant->isNotEmpty() && $relevant->every(fn (Period $p) => $p->status === 'ditutup');
+    }
+
+    /** Kunci seluruh data laporan divisi (Konteks s.d. RTP). */
     public static function isLocked(?User $user, string $orgId, int $year): bool
+    {
+        return self::isLockedByStatus($user, $orgId, $year, RiskEngine::LOCKED_FOR_USER);
+    }
+
+    /** Kunci Monitoring & Keterjadian Risiko: tetap terbuka setelah laporan disetujui, sampai periode ditutup. */
+    public static function isMonitoringLocked(?User $user, string $orgId, int $year): bool
+    {
+        return self::isLockedByStatus($user, $orgId, $year, RiskEngine::LOCKED_FOR_MONITORING);
+    }
+
+    private static function isLockedByStatus(?User $user, string $orgId, int $year, array $lockedStatuses): bool
     {
         if ($user && $user->role === 'superadmin') {
             return false;
+        }
+        if (self::isPeriodClosed($year)) {
+            return true;
         }
 
         $unitRoot = Organization::find($orgId);
@@ -68,7 +109,7 @@ class SimariService
             return $year < 2026;
         }
 
-        return in_array($report->status, RiskEngine::LOCKED_FOR_USER, true);
+        return in_array($report->status, $lockedStatuses, true);
     }
 
     public static function markChangedAfterReopen(string $orgId, int $year): void

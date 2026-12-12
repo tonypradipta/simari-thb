@@ -76,17 +76,17 @@ export function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-export function semesterOf(date: string) {
-  const m = new Date(date).getMonth()
-  return m < 6 ? 1 : 2
+const WITA_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+/** Tanggal hari ini (WITA) dalam format YYYY-MM-DD. */
+export function today(): string {
+  return WITA_DATE.format(new Date())
 }
 
-export function quarterOf(date: string) {
-  return Math.floor(new Date(date).getMonth() / 3) + 1
+export function currentYear(): number {
+  return Number(today().slice(0, 4))
 }
-
-export const TODAY = '2026-03-12'
 
 export function isOverdue(endDate: string, status: string) {
-  return status !== 'Selesai' && status !== 'Dibatalkan' && endDate < TODAY
+  return status !== 'Selesai' && status !== 'Dibatalkan' && endDate < today()
 }
