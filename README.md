@@ -64,6 +64,8 @@ Perintah di bawah memakai Windows PowerShell. Di macOS/Linux, ganti `Copy-Item` 
 
 ### 1. Ambil kode
 
+Repositori ini private, jadi Anda perlu diundang sebagai kolaborator dan login ke GitHub.
+
 ```powershell
 git clone https://github.com/tonypradipta/simari-thb.git
 cd simari-thb
@@ -167,4 +169,4 @@ php artisan test
 ## Catatan Keamanan
 
 - Jangan mengunggah `backend/.env` dan `frontend/.env.local`. Keduanya sudah diabaikan Git.
-- NIK dan nomor HP pimpinan tidak disertakan di repositori. Bila dibutuhkan, letakkan `backend/database/seeders/data/kontak-pimpinan.json` secara manual sebelum menjalankan seeder. Tanpa berkas itu seeder tetap berjalan dan kedua isian dikosongkan.
+- **Repositori ini harus tetap private.** `backend/database/seeders/data/kontak-pimpinan.json` berisi NIK dan nomor HP pimpinan. Sebelum repositori dibuka untuk umum, hapus berkas itu dari seluruh riwayat Git, bukan hanya dari versi terakhir.

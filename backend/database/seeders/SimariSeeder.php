@@ -148,7 +148,7 @@ class SimariSeeder extends Seeder
             ['id' => 'u-ltb', 'nip' => '', 'name' => 'Nyoman Sukaada', 'email' => 'divisi.litbang@thb.id', 'role' => 'user', 'org_id' => 'bag-litbang', 'position' => 'Kepala Penelitian & Pengembangan', 'active' => true, 'last_login' => null],
         ];
 
-        // NIK & nomor HP adalah data pribadi: disimpan di file lokal yang tidak ikut Git.
+        // NIK & nomor HP adalah data pribadi: dipisah dari kode, hanya boleh ada di repositori private.
         $contactFile = database_path('seeders/data/kontak-pimpinan.json');
         $contacts = is_file($contactFile) ? json_decode((string) file_get_contents($contactFile), true) : [];
 

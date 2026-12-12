@@ -18,6 +18,3 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
-
-# NIK & nomor HP pegawai (data pribadi)
-/database/seeders/data/kontak-pimpinan.json
