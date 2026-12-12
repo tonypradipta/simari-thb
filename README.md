@@ -124,7 +124,7 @@ Semua akun memakai kata sandi awal `password123`.
 | User | Bidang Perencana Teknik | `perencana@thb.id` |
 | User | Sekretaris Perusahaan | `sekper@thb.id` |
 | User | SPI | `spi@thb.id` |
-| User | Penelitian & Pengembangan | `divisi.litbang@thb.id` |
+| User | Penelitian & Pengembangan | `litbang@thb.id` |
 | User | Cabang Seririt | `seririt@thb.id` |
 | User | Cabang Kubutambahan | `kubutambahan@thb.id` |
 | User | Cabang Lovina | `lovina@thb.id` |

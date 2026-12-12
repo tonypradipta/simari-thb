@@ -145,7 +145,7 @@ class SimariSeeder extends Seeder
             ['id' => 'u-lov', 'nip' => '', 'name' => 'I Gede Ardika', 'email' => 'lovina@thb.id', 'role' => 'user', 'org_id' => 'cab-lov', 'position' => 'Kepala Cabang Lovina', 'active' => true, 'last_login' => null],
             ['id' => 'u-bsb', 'nip' => '', 'name' => 'Gede Yuliadi', 'email' => 'busungbiu@thb.id', 'role' => 'user', 'org_id' => 'cab-bsb', 'position' => 'Kepala Cabang Busungbiu', 'active' => true, 'last_login' => null],
             ['id' => 'u-spi', 'nip' => '', 'name' => 'Gede Arya Dana', 'email' => 'spi@thb.id', 'role' => 'user', 'org_id' => 'bag-spi', 'position' => 'Kepala SPI', 'active' => true, 'last_login' => null],
-            ['id' => 'u-ltb', 'nip' => '', 'name' => 'Nyoman Sukaada', 'email' => 'divisi.litbang@thb.id', 'role' => 'user', 'org_id' => 'bag-litbang', 'position' => 'Kepala Penelitian & Pengembangan', 'active' => true, 'last_login' => null],
+            ['id' => 'u-ltb', 'nip' => '', 'name' => 'Nyoman Sukaada', 'email' => 'litbang@thb.id', 'role' => 'user', 'org_id' => 'bag-litbang', 'position' => 'Kepala Penelitian & Pengembangan', 'active' => true, 'last_login' => null],
         ];
 
         // NIK & nomor HP adalah data pribadi: dipisah dari kode, hanya boleh ada di repositori private.
