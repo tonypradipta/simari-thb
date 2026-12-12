@@ -115,7 +115,7 @@ Semua akun memakai kata sandi awal `password123`.
 
 | Peran | Divisi | Email |
 |---|---|---|
-| **Super Admin** | Litbang | `litbang@thb.id` |
+| **Super Admin** | Litbang | `superadmin@thb.id` |
 | User | Bidang Transmisi & Distribusi | `distribusi@thb.id` |
 | User | Bidang Keuangan | `keuangan@thb.id` |
 | User | Bidang Produksi | `produksi@thb.id` |

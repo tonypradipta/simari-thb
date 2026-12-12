@@ -132,7 +132,7 @@ class SimariSeeder extends Seeder
 
         $defaultPassword = Hash::make('password123');
         $users = [
-            ['id' => 'u-admin', 'nip' => '', 'name' => 'Super Admin', 'email' => 'litbang@thb.id', 'role' => 'superadmin', 'org_id' => 'bag-litbang', 'position' => 'Koordinator Manajemen Risiko', 'active' => true, 'last_login' => '2026-03-11T08:12:00'],
+            ['id' => 'u-admin', 'nip' => '', 'name' => 'Super Admin', 'email' => 'superadmin@thb.id', 'role' => 'superadmin', 'org_id' => 'bag-litbang', 'position' => 'Koordinator Manajemen Risiko', 'active' => true, 'last_login' => '2026-03-11T08:12:00'],
             ['id' => 'u-dst', 'nip' => '', 'name' => 'I Wayan Budi Lastama', 'email' => 'distribusi@thb.id', 'role' => 'user', 'org_id' => 'bag-distribusi', 'position' => 'Kepala Bidang Transmisi & Distribusi', 'active' => true, 'last_login' => '2026-03-12T07:45:00'],
             ['id' => 'u-keu', 'nip' => '', 'name' => 'I Made Semawan', 'email' => 'keuangan@thb.id', 'role' => 'user', 'org_id' => 'bag-keu', 'position' => 'Kepala Bidang Keuangan', 'active' => true, 'last_login' => '2026-03-09T09:00:00'],
             ['id' => 'u-prd', 'nip' => '', 'name' => 'I Dewa Nym Widnyana Putra', 'email' => 'produksi@thb.id', 'role' => 'user', 'org_id' => 'bag-produksi', 'position' => 'Kepala Bidang Produksi', 'active' => true, 'last_login' => null],
