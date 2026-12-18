@@ -17,6 +17,7 @@ class IncidentNihilTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->reopenQuarters();
         UnitReport::updateOrCreate(
             ['org_id' => 'bag-distribusi', 'year' => 2026],
             ['id' => 'rep-bag-distribusi-2026', 'status' => 'Draft'],

@@ -28,6 +28,7 @@ class ConsolidationDocumentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->reopenQuarters();
         Storage::fake('local');
         Storage::fake('public');
         $this->makeOrg(self::UNIT, null);

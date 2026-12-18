@@ -108,6 +108,7 @@ class SimariApiTest extends TestCase
 
     public function test_fraud_zero_tolerance_and_report_workflow(): void
     {
+        $this->reopenQuarters();
         $unitUser = User::findOrFail('u-dst');
         $admin = User::findOrFail('u-admin');
 

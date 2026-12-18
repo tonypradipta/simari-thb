@@ -85,6 +85,15 @@ class ReportReadinessTest extends TestCase
         $this->assertCount(2, ReportReadiness::problems(self::ORG, 2026));
     }
 
+    public function test_low_risk_needs_no_evaluation_unless_it_is_fraud(): void
+    {
+        $risk = $this->risk();
+        $risk->update(['residual' => ['likelihood' => 2, 'impact' => 2, 'score' => 7, 'level' => 'Rendah'], 'evaluation' => null]);
+        $this->assertSame([], ReportReadiness::problems(self::ORG, 2026));
+        $risk->update(['fraud_indicator' => true]);
+        $this->assertProblem('Evaluasi Risiko belum diisi');
+    }
+
     public function test_manual_cause_is_enough_while_rca_is_still_a_draft(): void
     {
         $draft = ['whys' => [], 'rootCause' => '', 'fishbone' => [], 'status' => 'draft'];
@@ -120,7 +129,11 @@ class ReportReadinessTest extends TestCase
 
     public function test_server_rejects_incomplete_submission(): void
     {
-        $this->risk()->update(['evaluation' => null]);
+        // Risiko Rendah tidak wajib dievaluasi, jadi pakai risiko bertingkat Sedang yang belum dievaluasi.
+        $this->risk()->update([
+            'evaluation' => null,
+            'residual' => ['likelihood' => 3, 'impact' => 3, 'score' => 14, 'level' => 'Sedang'],
+        ]);
         $this->actingAs(User::findOrFail('u-umm'), 'sanctum')
             ->postJson('/api/reports/submit', ['orgId' => self::ORG, 'year' => 2026])
             ->assertStatus(422)

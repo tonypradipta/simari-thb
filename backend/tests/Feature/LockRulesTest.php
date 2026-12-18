@@ -15,6 +15,7 @@ class LockRulesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->reopenQuarters();
         $this->actingAs(User::findOrFail('u-dst'), 'sanctum');
     }
 

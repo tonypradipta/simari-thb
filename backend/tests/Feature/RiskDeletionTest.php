@@ -20,6 +20,7 @@ class RiskDeletionTest extends TestCase
 
     public function test_active_risk_can_be_deleted_with_all_related_data(): void
     {
+        $this->reopenQuarters();
         Storage::fake('local');
         Storage::fake('public');
         $this->actingAs(User::findOrFail('u-dst'), 'sanctum');
