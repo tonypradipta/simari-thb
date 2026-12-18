@@ -6,11 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Attachment;
 use App\Models\MonitoringEntry;
 use App\Models\Risk;
+use App\Models\Rtp;
 use App\Models\SystemSetting;
+use App\Services\AttachmentStorage;
 use App\Services\SimariService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class AttachmentController extends Controller
 {
@@ -43,6 +44,9 @@ class AttachmentController extends Controller
         if (!in_array($risk->org_id, $scope, true)) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
+        if (!empty($validated['rtpId']) && !Rtp::where('id', $validated['rtpId'])->where('risk_id', $risk->id)->exists()) {
+            return response()->json(['message' => 'RTP tidak sesuai dengan risiko yang dipilih.'], 422);
+        }
         // Bukti monitoring RTP mengikuti kunci Monitoring, lampiran lain mengikuti kunci laporan.
         $locked = !empty($validated['rtpId'])
             ? SimariService::isMonitoringLocked($user, $risk->org_id, (int) $risk->year)
@@ -58,14 +62,14 @@ class AttachmentController extends Controller
         }
 
         $id = SimariService::uid('att');
-        $path = $file->store('attachments', 'public');
+        $path = AttachmentStorage::store($file);
 
         $attachment = Attachment::create([
             'id' => $id,
             'name' => $file->getClientOriginalName(),
             'mime' => $mime,
             'size' => $file->getSize(),
-            'description' => $validated['description'] ?: 'Bukti pendukung',
+            'description' => ($validated['description'] ?? '') ?: 'Bukti pendukung',
             'uploaded_at' => now()->toISOString(),
             'uploaded_by' => $user->name,
             'risk_id' => $risk->id,
@@ -75,19 +79,23 @@ class AttachmentController extends Controller
             'url' => url("/api/attachments/{$id}/download"),
         ]);
 
-        SimariService::log($user, 'Unggah Dokumen', $attachment->name, '-', $attachment->description ?? '');
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year, true);
 
         return response()->json(['attachment' => $attachment->toFrontendArray()], 201);
     }
 
-    public function download(string $id)
+    public function download(Request $request, string $id)
     {
         $attachment = Attachment::findOrFail($id);
-        if (!$attachment->disk_path || !Storage::disk('public')->exists($attachment->disk_path)) {
+        if (!in_array($attachment->org_id, SimariService::scopeOrgIds($request->user()), true)) {
+            return response()->json(['message' => 'Akses ditolak.'], 403);
+        }
+        $disk = AttachmentStorage::locate($attachment->disk_path);
+        if (!$disk) {
             return response()->json(['message' => 'Berkas fisik tidak tersedia pada server.'], 404);
         }
 
-        return Storage::disk('public')->download($attachment->disk_path, $attachment->name);
+        return $disk->download($attachment->disk_path, $attachment->name);
     }
 
     public function destroy(Request $request, string $id): JsonResponse
@@ -103,12 +111,17 @@ class AttachmentController extends Controller
         if ($risk && SimariService::isLocked($user, $risk->org_id, (int) $risk->year)) {
             return response()->json(['message' => 'Laporan periode ini sudah terkunci.'], 403);
         }
-
-        if ($attachment->disk_path && Storage::disk('public')->exists($attachment->disk_path)) {
-            Storage::disk('public')->delete($attachment->disk_path);
+        $monEntries = MonitoringEntry::all();
+        // Bukti yang sudah menjadi bagian progres triwulan tertutup tidak dapat dihapus.
+        foreach ($monEntries as $entry) {
+            if ($risk && in_array($id, $entry->attachment_ids ?? [], true)) {
+                $tw = SimariService::triwulanOfMonth((int) substr((string) $entry->report_date, 5, 2) ?: 1);
+                if ($message = SimariService::triwulanClosedMessage($user, (int) $risk->year, $tw)) {
+                    return response()->json(['message' => $message], 403);
+                }
+            }
         }
 
-        $monEntries = MonitoringEntry::all();
         foreach ($monEntries as $entry) {
             $ids = $entry->attachment_ids ?? [];
             if (in_array($id, $ids, true)) {
@@ -119,6 +132,10 @@ class AttachmentController extends Controller
 
         $name = $attachment->name;
         $attachment->delete();
+        AttachmentStorage::delete([$attachment->disk_path]);
+        if ($risk) {
+            SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year, true);
+        }
         SimariService::log($user, 'Hapus Dokumen', $name, $name, 'dihapus');
 
         return response()->json(['ok' => true]);

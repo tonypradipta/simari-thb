@@ -14,12 +14,20 @@ class AuditLogController extends Controller
 {
     use RequiresAdmin;
 
+    /** Super Admin melihat semua catatan; `mine` dan `limit` dipakai halaman Profil. */
     public function index(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'mine' => ['nullable', 'boolean'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
         $user = $request->user();
         $query = AuditLog::orderByDesc('ts');
-        if ($user->role !== 'superadmin') {
+        if ($user->role !== 'superadmin' || ($validated['mine'] ?? false)) {
             $query->where('user_name', $user->name);
+        }
+        if (isset($validated['limit'])) {
+            $query->limit((int) $validated['limit']);
         }
 
         return response()->json(['data' => $query->get()->map->toFrontendArray()->values()]);

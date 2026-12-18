@@ -6,6 +6,7 @@ import type {
   Attachment,
   AuditLog,
   ConsolidationBatch,
+  ConsolidationDocument,
   Evaluation,
   ExistingControl,
   MasterCriteria,
@@ -94,6 +95,15 @@ async function sendRequest<T>(path: string, init: RequestInit = {}): Promise<T> 
   return payload as T
 }
 
+/** Berkas privat; dikirim server hanya bila sesinya aktif dan berwenang. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${getAuthToken() ?? ''}` },
+  })
+  if (!res.ok) throw new ApiError(`Berkas tidak dapat dibuka (${res.status})`, res.status)
+  return res.blob()
+}
+
 export interface BootstrapPayload {
   user: AppUser
   orgs: Organization[]
@@ -106,7 +116,6 @@ export interface BootstrapPayload {
   attachments: Attachment[]
   reports: UnitReport[]
   consolidations: ConsolidationBatch[]
-  audit: AuditLog[]
   notifications: AppNotification[]
   contexts: RiskContext[]
   masterVersions: MasterVersion[]
@@ -115,7 +124,6 @@ export interface BootstrapPayload {
 }
 
 export const simariApi = {
-  loginOptions: () => apiFetch<{ users: AppUser[]; orgs: Organization[] }>('/public/login-options'),
   login: (body: { email: string; password: string }) =>
     apiFetch<{ token: string; user: AppUser }>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   forgotPassword: (email: string) =>
@@ -213,11 +221,12 @@ export const simariApi = {
   deleteReport: (reportId: string) =>
     apiFetch<{ ok: boolean }>(`/reports/${reportId}`, { method: 'DELETE' }),
 
-  createConsolidation: (year: number, orgIds: string[], riskCount: number) =>
+  createConsolidation: (year: number, triwulan: Triwulan, orgIds: string[], unitTitle: string) =>
     apiFetch<{ batch: ConsolidationBatch; reports: UnitReport[] }>('/consolidations', {
       method: 'POST',
-      body: JSON.stringify({ year, orgIds, riskCount }),
+      body: JSON.stringify({ year, triwulan, orgIds, unitTitle }),
     }),
+  consolidationDocument: (id: string) => apiFetch<{ document: ConsolidationDocument }>(`/consolidations/${id}/document`),
   deleteConsolidation: (id: string) =>
     apiFetch<{ ok: boolean; reports: UnitReport[] }>(`/consolidations/${id}`, {
       method: 'DELETE',
@@ -261,6 +270,7 @@ export const simariApi = {
     apiFetch<{ notification: AppNotification }>(`/notifications/${id}/read`, { method: 'POST' }),
   markAllNotifications: () =>
     apiFetch<{ ok: boolean }>('/notifications/read-all', { method: 'POST' }),
+  auditLogs: (params = '') => apiFetch<{ data: AuditLog[] }>(`/audit-logs${params}`),
   logExport: (record: string) =>
     apiFetch<{ auditLog: AuditLog }>('/audit-logs/export', { method: 'POST', body: JSON.stringify({ record }) }),
   resetAuditLogs: () =>

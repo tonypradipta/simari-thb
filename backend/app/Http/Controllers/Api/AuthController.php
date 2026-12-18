@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Organization;
 use App\Models\User;
 use App\Services\SimariService;
 use Illuminate\Http\JsonResponse;
@@ -12,14 +11,6 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function loginOptions(): JsonResponse
-    {
-        return response()->json([
-            'users' => User::orderBy('id')->get()->map->toPublicArray()->values(),
-            'orgs' => Organization::orderBy('id')->get()->map->toFrontendArray()->values(),
-        ]);
-    }
-
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -40,7 +31,6 @@ class AuthController extends Controller
         $user->save();
 
         $token = $user->createToken('simari-session')->plainTextToken;
-        SimariService::log($user, 'Login', '-');
 
         return response()->json([
             'token' => $token,
@@ -112,9 +102,7 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $user = $request->user();
-        SimariService::log($user, 'Logout', '-');
-        $user?->currentAccessToken()?->delete();
+        $request->user()?->currentAccessToken()?->delete();
 
         return response()->json(['ok' => true]);
     }

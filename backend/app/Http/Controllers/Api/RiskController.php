@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Risk;
+use App\Services\AttachmentStorage;
 use App\Services\RiskEngine;
 use App\Services\SimariService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class RiskController extends Controller
 {
@@ -162,7 +162,7 @@ class RiskController extends Controller
             'updated_at_iso' => $now,
         ]);
 
-        SimariService::markChangedAfterReopen($orgId, $year);
+        SimariService::markConsolidationsChanged($orgId, $year);
         SimariService::log($user, 'Buat Data', "Risiko {$risk->number}", '-', $risk->event);
 
         return response()->json(['risk' => $risk->toFrontendArray()], 201);
@@ -216,7 +216,7 @@ class RiskController extends Controller
             'updated_at_iso' => now()->toISOString(),
         ]);
 
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($request->user(), 'Ubah Data', "Risiko {$risk->number}", '-', $risk->event);
 
         return response()->json(['risk' => $risk->fresh()->toFrontendArray()]);
@@ -235,6 +235,7 @@ class RiskController extends Controller
             'updated_at_iso' => now()->toISOString(),
         ]);
 
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($request->user(), 'Arsipkan Risiko', "Risiko {$risk->number}", $prevStatus, 'arsip');
 
         return response()->json(['risk' => $risk->fresh()->toFrontendArray()]);
@@ -253,9 +254,9 @@ class RiskController extends Controller
 
         // RTP, monitoring, kejadian, dan data lampiran ikut terhapus lewat foreign key cascade.
         $risk->delete();
-        Storage::disk('public')->delete($files);
+        AttachmentStorage::delete($files);
 
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log(
             $request->user(),
             $prevStatus === 'draft' ? 'Hapus Draft' : 'Hapus Data',
@@ -303,6 +304,7 @@ class RiskController extends Controller
             'updated_at_iso' => $now,
         ]);
 
+        SimariService::markConsolidationsChanged($copy->org_id, (int) $copy->year);
         SimariService::log($request->user(), 'Buat Data', "Risiko {$copy->number}", '-', "Duplikasi dari {$source->number}");
 
         return response()->json(['risk' => $copy->toFrontendArray()], 201);
@@ -321,7 +323,14 @@ class RiskController extends Controller
             'impact' => ['required', 'integer', 'min:1', 'max:5'],
             'date' => ['required', 'string', 'max:32'],
             'method' => ['required', 'in:langsung,fgd'],
-            'fgd' => ['nullable', 'array'],
+            'fgd' => ['exclude_unless:method,fgd', 'required', 'array'],
+            'fgd.date' => ['exclude_unless:method,fgd', 'required', 'date_format:Y-m-d'],
+            'fgd.respondents' => ['exclude_unless:method,fgd', 'required', 'array', 'min:1'],
+            'fgd.respondents.*.name' => ['exclude_unless:method,fgd', 'required', 'string', 'max:255'],
+            'fgd.respondents.*.likelihood' => ['exclude_unless:method,fgd', 'required', 'integer', 'min:1', 'max:5'],
+            'fgd.respondents.*.impact' => ['exclude_unless:method,fgd', 'required', 'integer', 'min:1', 'max:5'],
+            'fgd.notes' => ['exclude_unless:method,fgd', 'nullable', 'string'],
+            'fgd.tieResolution' => ['exclude_unless:method,fgd', 'nullable', 'string'],
         ]);
 
         if ($validated['stage'] === 'residual' && !$risk->inherent) {
@@ -339,8 +348,19 @@ class RiskController extends Controller
             'method' => $validated['method'],
             'policyVersion' => RiskEngine::POLICY_VERSION,
         ];
-        if (!empty($validated['fgd'])) {
-            $assessment['fgd'] = $validated['fgd'];
+        if ($validated['method'] === 'fgd') {
+            $fgd = $validated['fgd'];
+            $tieResolution = trim((string) ($fgd['tieResolution'] ?? ''));
+            if ($problem = RiskEngine::fgdProblem($fgd['respondents'], $assessment['likelihood'], $assessment['impact'], $tieResolution)) {
+                return response()->json(['message' => $problem], 422);
+            }
+            $assessment['fgd'] = [
+                'date' => $fgd['date'],
+                'respondents' => array_map(fn ($r) => [
+                    'name' => trim($r['name']), 'likelihood' => (int) $r['likelihood'], 'impact' => (int) $r['impact'],
+                ], array_values($fgd['respondents'])),
+                'notes' => trim((string) ($fgd['notes'] ?? '')),
+            ] + ($tieResolution !== '' ? ['tieResolution' => $tieResolution] : []);
         }
 
         $col = match ($validated['stage']) {
@@ -355,7 +375,7 @@ class RiskController extends Controller
             'updated_at_iso' => now()->toISOString(),
         ]);
 
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log(
             $request->user(),
             'Perubahan Skor Risiko',
@@ -389,7 +409,7 @@ class RiskController extends Controller
             'updated_at_iso' => now()->toISOString(),
         ]);
 
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($request->user(), 'Ubah Data', "Pengendalian eksisting {$risk->number}", '-', count($validated['controls']) . ' pengendalian');
 
         return response()->json(['risk' => $risk->fresh()->toFrontendArray()]);
@@ -440,7 +460,7 @@ class RiskController extends Controller
             'updated_at_iso' => now()->toISOString(),
         ]);
 
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($request->user(), 'Ubah Data', "Evaluasi {$risk->number}", '-', "{$evaluation['decision']} / {$evaluation['escalation']}", $evaluation['reason']);
 
         return response()->json(['risk' => $risk->fresh()->toFrontendArray()]);
@@ -484,7 +504,7 @@ class RiskController extends Controller
 
         $risk->update($updateData);
 
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($request->user(), 'Ubah Data', "RCA {$risk->number}", '-', $rca['status']);
 
         return response()->json(['risk' => $risk->fresh()->toFrontendArray()]);

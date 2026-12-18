@@ -2,8 +2,9 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Activity, AlertTriangle, CalendarDays, Check, CheckCircle2, CircleDashed, FileSpreadsheet, History, ListTodo, Lock, MapPin, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Trash2, X } from 'lucide-react'
+import { Activity, AlertTriangle, CalendarDays, Check, CheckCircle2, CircleDashed, FileSpreadsheet, History, ListChecks, ListTodo, Lock, MapPin, Paperclip, Pencil, Plus, Printer, Search, ShieldCheck, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { AttachmentPreviewDialog, downloadAttachment } from '@/components/shared/attachment-file'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
@@ -14,16 +15,16 @@ import { PageHeader, Panel, ReadOnlyNote, StatCard } from '@/components/shared/p
 import { SimpleSelect } from '@/components/shared/simple-select'
 import { isPhoto } from '@/lib/export/doc-photo'
 import { today, formatDate, formatRtpMonths } from '@/lib/format'
-import { RTP_STATUS_LIST, countRtpStatuses, effectiveRtpStatus, rtpTriwulan } from '@/lib/recap'
+import { RTP_STATUS_LIST, TRIWULAN_RANGE, effectiveRtpStatus, triwulanOfMonth, triwulanState, type TriwulanState } from '@/lib/recap'
 import { CATEGORY_SHORT, isFraud } from '@/lib/risk-engine'
 import { cn } from '@/lib/utils'
 import { descendantIds, uid, useOrgName, useStore } from '@/lib/store'
-import type { MonitoringEntry, RiskIncident, Triwulan } from '@/lib/types'
+import type { Attachment, MonitoringEntry, RiskIncident, Rtp, RtpStatus, Triwulan } from '@/lib/types'
 import { exportMonitoringExcel } from './monitoring-excel'
 import { MonitoringPrint } from './monitoring-print'
 import { IncidentDialog } from './incident-dialog'
 import { ProgressDialog } from './progress-dialog'
-import { RTP_STATUSES, EFFECTIVENESS_OPTIONS, TRIWULAN_LIST, ALLOWED_FILES, PROBABILITY_LABELS, IMPACT_SCORE_LABELS, inferTriwulanFromDate, triwulanStarted, type RtpRow, type MonitoringHistoryRow, type MonitoringFormState, type IncidentFormState } from './monitoring-shared'
+import { RTP_STATUSES, EFFECTIVENESS_OPTIONS, TRIWULAN_LIST, ALLOWED_FILES, PROBABILITY_LABELS, IMPACT_SCORE_LABELS, entryTriwulan, inferTriwulanFromDate, triwulanStarted, type RtpRow, type MonitoringHistoryRow, type MonitoringFormState, type IncidentFormState } from './monitoring-shared'
 
 const INCOMPLETE = 'belum-lengkap'
 
@@ -52,7 +53,21 @@ function CompletenessMark({ ok, label }: { ok: boolean; label: string }) {
   )
 }
 
-export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
+export type MonitoringSection = 'pengendalian' | 'keterjadian'
+
+const TRIWULAN_STATE_TEXT: Record<TriwulanState, string> = {
+  berjalan: 'Berjalan',
+  belum: 'Belum dimulai',
+  berakhir: 'Sudah berakhir',
+  admin: 'Ditutup admin',
+  dibuka: 'Dibuka kembali oleh admin',
+}
+
+/**
+ * Halaman Pengendalian Risiko (progres mitigasi/RTP) dan Keterjadian Risiko memakai data dan kunci yang sama,
+ * jadi keduanya dibangun dari satu komponen; `section` menentukan bagian yang tampil.
+ */
+export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; section: MonitoringSection }) {
   const {
     ready,
     user,
@@ -64,6 +79,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
     incidents,
     attachments,
     settings,
+    periods,
     scopeOrgIds,
     isMonitoringLocked,
     addMonitoring,
@@ -77,7 +93,8 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
   } = useStore()
   const orgName = useOrgName()
 
-  const [tab, setTab] = useState<'incidents' | 'mitigasi' | 'history'>('mitigasi')
+  const isIncidents = section === 'keterjadian'
+  const [tab, setTab] = useState<'incidents' | 'mitigasi' | 'history'>(isIncidents ? 'incidents' : 'mitigasi')
   const [twFilter, setTwFilter] = useState<'all' | Triwulan>('all')
   const [query, setQuery] = useState('')
   const [unitFilter, setUnitFilter] = useState('all')
@@ -95,9 +112,26 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
   const [deleteTarget, setDeleteTarget] = useState<RiskIncident | null>(null)
   const [deleteEntry, setDeleteEntry] = useState<MonitoringEntry | null>(null)
   const [confirmNihil, setConfirmNihil] = useState(false)
+  const [previewAtt, setPreviewAtt] = useState<Attachment | null>(null)
 
   const locked = !!user && (user.role !== 'user' || isMonitoringLocked(user.orgId, year))
   const canEdit = mode === 'unit' && !locked
+  // Triwulan yang sudah berakhir atau ditutup Super Admin tidak dapat dicatat lagi oleh divisi.
+  const todayStr = today()
+  const twState = (tw: Triwulan) => triwulanState(periods, year, tw, todayStr)
+  const twClosed = (tw: Triwulan) => {
+    const state = twState(tw)
+    return state === 'berakhir' || state === 'admin'
+  }
+  const canEditTw = (tw: Triwulan) => canEdit && !twClosed(tw)
+  // Progres baru hanya dicatat pada triwulan yang sedang berjalan.
+  const currentTw: Triwulan | null = year === Number(todayStr.slice(0, 4)) ? inferTriwulanFromDate(todayStr) : null
+  const progressTw: Triwulan | null = twFilter === 'all' ? currentTw : twFilter
+  // Triwulan yang sudah lewat hanya dapat dicatat bila dibuka kembali oleh Super Admin.
+  const canRecordProgress = canEdit && !!progressTw && ['berjalan', 'dibuka'].includes(twState(progressTw))
+  // Catatan baru untuk triwulan yang dibuka kembali diberi tanggal akhir triwulan itu.
+  const defaultReportDate =
+    progressTw && progressTw !== currentTw ? `${year}-${TRIWULAN_RANGE[progressTw].end}` : todayStr
 
   const unitRisks = useMemo(
     () =>
@@ -153,6 +187,19 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
     })
   }, [allScopedIncidents, twFilter, nihilFilter, query, risks, orgName])
 
+  /**
+   * Status RTP pada akhir triwulan terpilih: dari catatan progres terakhir sampai triwulan itu,
+   * Terlambat bila belum selesai padahal jadwalnya sudah lewat. Tanpa catatan berarti Belum Dimulai.
+   */
+  const statusInTriwulan = (t: Rtp, entries: MonitoringEntry[], tw: Triwulan): RtpStatus => {
+    if (t.status === 'Dibatalkan') return 'Dibatalkan'
+    const twEnd = `${year}-${TRIWULAN_RANGE[tw].end}`
+    const cutoff = twEnd < todayStr ? twEnd : todayStr
+    const base = entries.find((m) => m.reportDate <= twEnd)?.status ?? 'Belum Dimulai'
+    return base !== 'Selesai' && base !== 'Dibatalkan' && !!t.endDate && t.endDate < cutoff ? 'Terlambat' : base
+  }
+
+  // Daftar mitigasi (RTP) sama untuk Triwulan I–IV; yang berbeda per triwulan hanya catatan progresnya.
   const allScopedRtps: RtpRow[] = useMemo(() => {
     const rows: RtpRow[] = []
     for (const t of rtps) {
@@ -162,18 +209,20 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
       const entries = monitoring
         .filter((m) => m.rtpId === t.id)
         .sort((a, b) => b.reportDate.localeCompare(a.reportDate))
-      const latestMonitoring = entries[0]
-      const hasNote = entries.length > 0
+      const twEntries = twFilter === 'all' ? entries : entries.filter((m) => entryTriwulan(m) === twFilter)
+      const hasNote = twEntries.length > 0
       const hasPhoto = attachments.some(
-        (a) => isPhoto(a) && (a.rtpId === t.id || entries.some((m) => m.attachmentIds.includes(a.id))),
+        (a) =>
+          isPhoto(a) &&
+          ((twFilter === 'all' && a.rtpId === t.id) || twEntries.some((m) => m.attachmentIds.includes(a.id))),
       )
       rows.push({
         id: t.id,
         rtp: t,
         risk,
-        triwulan: rtpTriwulan(t),
-        latestMonitoring,
-        effectiveStatus: effectiveRtpStatus(t),
+        entries,
+        latestMonitoring: twEntries[0],
+        effectiveStatus: twFilter === 'all' ? effectiveRtpStatus(t) : statusInTriwulan(t, entries, twFilter),
         hasNote,
         hasPhoto,
         complete: t.status === 'Dibatalkan' || (hasNote && hasPhoto),
@@ -181,26 +230,32 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
     }
     // Yang belum lengkap tampil lebih dulu.
     return rows.sort((a, b) => Number(a.complete) - Number(b.complete))
-  }, [rtps, unitRisks, scopedUnitIds, monitoring, attachments])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rtps, unitRisks, scopedUnitIds, monitoring, attachments, twFilter, year, todayStr])
 
   // Tautan dari Risk Register (?rtp=...) langsung membuka form catatan untuk RTP tersebut.
   const router = useRouter()
   const pathname = usePathname()
-  const requestedRtp = useSearchParams().get('rtp')
+  const searchParams = useSearchParams()
+  const requestedRtp = searchParams.get('rtp')
+  const requestedNew = searchParams.get('catat') === '1'
   useEffect(() => {
-    if (!ready || !user || !requestedRtp) return
-    setTab('mitigasi')
-    const row = allScopedRtps.find((r) => r.rtp.id === requestedRtp)
-    if (row) openMonitoringDialog(row)
+    if (!ready || !user || (!requestedRtp && !requestedNew)) return
+    if (!isIncidents && requestedRtp) {
+      setTab('mitigasi')
+      const row = allScopedRtps.find((r) => r.rtp.id === requestedRtp)
+      if (row) openMonitoringDialog(row)
+    }
+    // Pintasan "Catat Keterjadian" dari dashboard langsung membuka form kejadian.
+    if (isIncidents && requestedNew && canEdit) openIncidentDialog()
     // Parameter dihapus supaya form tidak terbuka lagi saat halaman dimuat ulang.
     router.replace(pathname, { scroll: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, user, requestedRtp])
+  }, [ready, user, requestedRtp, requestedNew])
 
   const filteredRtps = useMemo(() => {
     const q = query.trim().toLowerCase()
     return allScopedRtps.filter((row) => {
-      if (twFilter !== 'all' && row.triwulan !== twFilter) return false
       if (statusFilter === INCOMPLETE ? row.complete : statusFilter !== 'all' && row.effectiveStatus !== statusFilter) return false
       if (!q) return true
       const haystack = [
@@ -227,7 +282,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
         return { id: entry.id, entry, rtp: ref?.rtp, risk: ref?.risk }
       })
       .filter((row) => {
-        if (twFilter !== 'all' && row.rtp && rtpTriwulan(row.rtp) !== twFilter) return false
+        if (twFilter !== 'all' && entryTriwulan(row.entry) !== twFilter) return false
         if (!q) return true
         return [
           row.risk?.number ?? '',
@@ -248,8 +303,8 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
   const activeIncidentCount = allScopedIncidents.filter(
     (i) => !i.isNihil && (twFilter === 'all' || i.triwulan === twFilter),
   ).length
-  const scopedTwRtps = allScopedRtps.filter((r) => twFilter === 'all' || r.triwulan === twFilter)
-  const rtpCounts = countRtpStatuses(scopedTwRtps.map((r) => r.rtp))
+  const scopedTwRtps = allScopedRtps
+  const rtpCounts = Object.fromEntries(RTP_STATUS_LIST.map((st) => [st, scopedTwRtps.filter((r) => r.effectiveStatus === st).length])) as Record<RtpStatus, number>
 
   const incompleteRows = scopedTwRtps.filter((r) => !r.complete)
   const showRtps = (status: string) => {
@@ -262,7 +317,11 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
     twFilter !== 'all' ? twFilter : year === Number(today().slice(0, 4)) ? inferTriwulanFromDate(today()) : null
   const recordedRiskIds = new Set(allScopedIncidents.filter((i) => i.triwulan === nihilTriwulan).map((i) => i.riskId))
   const unrecordedCount = !nihilTriwulan ? 0 : unitRisks.filter((r) => !recordedRiskIds.has(r.id)).length
-  const canMarkNihil = canEdit && !!nihilTriwulan && unrecordedCount > 0 && triwulanStarted(year, nihilTriwulan)
+  const canMarkNihil = !!nihilTriwulan && canEditTw(nihilTriwulan) && unrecordedCount > 0 && triwulanStarted(year, nihilTriwulan)
+  const nihilCount = allScopedIncidents.filter((i) => i.isNihil && (twFilter === 'all' || i.triwulan === twFilter)).length
+  const closedTws = TRIWULAN_LIST.filter(twClosed)
+  const openTws = TRIWULAN_LIST.filter((tw) => !twClosed(tw))
+  const showIncidents = (filter: typeof nihilFilter) => setNihilFilter(filter)
 
   const submitNihil = async () => {
     if (!nihilTriwulan) return
@@ -349,6 +408,12 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
       setIncError('Tanggal kejadian wajib dipilih.')
       return
     }
+    const original = incDialog.id ? incidents.find((i) => i.id === incDialog.id) : undefined
+    const closedTw = [incDialog.triwulan, original?.triwulan].find((tw): tw is Triwulan => !!tw && twClosed(tw))
+    if (closedTw) {
+      setIncError(`Triwulan ${closedTw} ${year} sudah ditutup, sehingga kejadiannya tidak dapat dicatat atau diubah lagi.`)
+      return
+    }
 
     setSavingInc(true)
     setIncError('')
@@ -410,12 +475,14 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
 
   const openMonitoringDialog = (row: RtpRow) => {
     setMonError('')
-    const prevEff = row.latestMonitoring?.effectiveness
+    // Nilai terakhir diteruskan dari catatan terbaru, termasuk dari triwulan sebelumnya.
+    const last = row.entries[0]
+    const prevEff = last?.effectiveness
     setActiveDialog({
       rtp: row.rtp,
       risk: row.risk,
-      reportDate: today(),
-      actualDate: row.latestMonitoring?.actualDate || (row.rtp.status === 'Selesai' ? today() : ''),
+      reportDate: defaultReportDate,
+      actualDate: last?.actualDate || (row.rtp.status === 'Selesai' ? today() : ''),
       status: RTP_STATUSES.includes(row.rtp.status) ? row.rtp.status : 'Berjalan',
       effectiveness:
         prevEff && EFFECTIVENESS_OPTIONS.includes(prevEff)
@@ -451,6 +518,17 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
 
   const submitMonitoring = async () => {
     if (!activeDialog) return
+    if (activeDialog.reportDate.slice(0, 4) !== String(year)) {
+      setMonError(`Tanggal laporan harus berada dalam periode ${year}.`)
+      return
+    }
+    const reportTw = inferTriwulanFromDate(activeDialog.reportDate)
+    const originalEntry = activeDialog.entryId ? monitoring.find((m) => m.id === activeDialog.entryId) : undefined
+    const closedTw = [reportTw, originalEntry && entryTriwulan(originalEntry)].find((tw): tw is Triwulan => !!tw && twClosed(tw))
+    if (closedTw) {
+      setMonError(`Triwulan ${closedTw} ${year} sudah ditutup, sehingga progresnya tidak dapat dicatat atau diubah lagi.`)
+      return
+    }
     if (!activeDialog.actualResult.trim()) {
       setMonError('Hasil realisasi / progres pelaksanaan wajib diisi.')
       return
@@ -490,10 +568,10 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
   }
 
   const exportExcel = () =>
-    exportMonitoringExcel({ mode, orgName, user, twFilter, allScopedIncidents, year, risks, allScopedRtps, logExport })
+    exportMonitoringExcel({ mode, orgName, user, twFilter, year, allScopedRtps, logExport })
 
   const exportPdf = () => {
-    logExport(`Monitoring & Keterjadian Risiko ${year} (${twFilter === 'all' ? 'TW I-IV' : `TW ${twFilter}`}) [PDF]`)
+    logExport(`${isIncidents ? 'Keterjadian Risiko' : 'Pengendalian Risiko'} ${year} (${twFilter === 'all' ? 'TW I-IV' : `TW ${twFilter}`}) [PDF]`)
     window.print()
   }
 
@@ -539,19 +617,14 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
     },
     {
       key: 'schedule',
-      header: 'Triwulan / Jadwal',
+      header: 'Jadwal',
       cell: (row) => (
-        <div className="flex flex-col gap-1 text-xs">
-          <span className="inline-flex w-fit items-center rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-brand">
-            TW {row.triwulan}
-          </span>
-          <span className="text-muted-foreground">{formatRtpMonths(row.rtp.target, row.rtp.startDate, row.rtp.endDate)}</span>
-        </div>
+        <span className="text-xs text-muted-foreground">{formatRtpMonths(row.rtp.target, row.rtp.startDate, row.rtp.endDate)}</span>
       ),
     },
     {
       key: 'completeness',
-      header: 'Kelengkapan',
+      header: twFilter === 'all' ? 'Kelengkapan' : `Kelengkapan TW ${twFilter}`,
       cell: (row) =>
         row.rtp.status === 'Dibatalkan' ? (
           <span className="text-xs text-muted-foreground">Dibatalkan</span>
@@ -575,20 +648,40 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
       key: 'action',
       header: 'Aksi',
       className: 'text-right',
-      cell: (row) => (
-        <Button
-          size="sm"
-          variant={canEdit && !row.complete ? 'default' : 'outline'}
-          onClick={() => openMonitoringDialog(row)}
-        >
-          {canEdit ? 'Catat Progres' : 'Lihat Riwayat'}
-        </Button>
-      ),
+      cell: (row) => {
+        const editable = canRecordProgress && row.rtp.status !== 'Dibatalkan'
+        return (
+          <Button
+            size="sm"
+            variant={editable ? 'default' : 'outline'}
+            className={editable ? 'bg-brand-gradient' : undefined}
+            onClick={() => openMonitoringDialog(row)}
+          >
+            {editable ? 'Catat Progres' : canEdit ? <><Lock aria-hidden /> Lihat Riwayat</> : 'Lihat Riwayat'}
+          </Button>
+        )
+      },
     },
   ]
 
+  // Foto bukti per triwulan: hanya foto triwulan catatan ini (dari tanggal pelaporannya) yang ditampilkan,
+  // ditambah foto yang sudah ditautkan ke catatan yang sedang diubah.
+  const photoPeriod = (att: Attachment): { year: number; tw: Triwulan } => {
+    const linked = monitoring.find((m) => m.attachmentIds.includes(att.id))
+    if (linked) return { year: Number(linked.reportDate.slice(0, 4)), tw: entryTriwulan(linked) }
+    const uploaded = new Date(att.uploadedAt)
+    return Number.isNaN(uploaded.getTime())
+      ? { year, tw: 'I' }
+      : { year: uploaded.getFullYear(), tw: triwulanOfMonth(uploaded.getMonth() + 1) }
+  }
+  const dialogTw = activeDialog ? inferTriwulanFromDate(activeDialog.reportDate) : null
   const dialogAttachments = activeDialog
-    ? attachments.filter((a) => a.riskId === activeDialog.risk.id)
+    ? attachments.filter((a) => {
+        if (a.riskId !== activeDialog.risk.id || (a.rtpId && a.rtpId !== activeDialog.rtp.id)) return false
+        if (activeDialog.attachmentIds.includes(a.id)) return true
+        const period = photoPeriod(a)
+        return period.year === Number(activeDialog.reportDate.slice(0, 4)) && period.tw === dialogTw
+      })
     : []
   const dialogHistory = activeDialog
     ? monitoring
@@ -597,23 +690,35 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
     : []
 
   const printTriwulans = twFilter === 'all' ? TRIWULAN_LIST : [twFilter]
+  const editingEntry = activeDialog?.entryId ? monitoring.find((m) => m.id === activeDialog.entryId) : undefined
+  const dialogEditable = !!activeDialog && (editingEntry ? canEditTw(entryTriwulan(editingEntry)) : canRecordProgress)
 
   return (
     <div className="flex flex-col gap-6">
       {/* Screen UI */}
       <div className="no-print flex flex-col gap-6">
         <PageHeader
-          title={mode === 'company' ? 'Monitoring Pengendalian Perusahaan' : 'Monitoring & Pengendalian Risiko'}
-          description="Pemantauan keterjadian risiko berdasarkan tanggal kejadian dan progres mitigasi per Triwulan (I–IV)."
+          title={
+            isIncidents
+              ? mode === 'company' ? 'Keterjadian Risiko Perusahaan' : 'Keterjadian Risiko'
+              : mode === 'company' ? 'Pengendalian Risiko Perusahaan' : 'Pengendalian Risiko'
+          }
+          description={
+            isIncidents
+              ? 'Pencatatan keterjadian risiko berdasarkan tanggal kejadian, atau tanda NIHIL bila tidak ada kejadian, per Triwulan (I–IV).'
+              : 'Pemantauan progres mitigasi / Rencana Tindak Pengendalian (RTP) beserta bukti pelaksanaannya per Triwulan (I–IV).'
+          }
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={exportExcel}>
-                <FileSpreadsheet /> Unduh Excel
-              </Button>
+              {!isIncidents && (
+                <Button variant="outline" onClick={exportExcel}>
+                  <FileSpreadsheet /> Unduh Excel
+                </Button>
+              )}
               <Button variant="outline" onClick={exportPdf}>
                 <Printer /> Unduh PDF
               </Button>
-              {canEdit && (
+              {isIncidents && canEdit && openTws.length > 0 && (
                 <Button className="bg-brand-gradient" onClick={() => openIncidentDialog()}>
                   <Plus /> Catat Kejadian
                 </Button>
@@ -627,7 +732,24 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
         {mode === 'unit' && locked && (
           <p className="flex items-center gap-2 rounded-lg border border-sky/40 bg-pale px-4 py-3 text-xs leading-relaxed text-navy-2">
             <Lock className="size-4 shrink-0" aria-hidden />
-            Monitoring periode {year} hanya dapat dibaca karena laporan sedang diperiksa, laporan dikunci, atau periode sudah ditutup.
+            {isIncidents ? 'Keterjadian risiko' : 'Pengendalian risiko'} periode {year} hanya dapat dibaca karena laporan sedang diperiksa, laporan dikunci, atau periode sudah ditutup.
+          </p>
+        )}
+
+        {!isIncidents && canEdit && twFilter !== 'all' && twState(twFilter) === 'belum' && (
+          <p className="flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+            <CalendarDays className="size-4 shrink-0" aria-hidden />
+            Triwulan {twFilter} {year} belum dimulai. Daftar mitigasinya sama sepanjang tahun; progresnya dapat dicatat saat Triwulan {twFilter} berjalan.
+          </p>
+        )}
+
+        {canEdit && closedTws.length > 0 && (
+          <p className="flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+            <Lock className="size-4 shrink-0" aria-hidden />
+            <span>
+              Triwulan {closedTws.join(', ')} {year} sudah ditutup, sehingga {isIncidents ? 'kejadiannya' : 'progresnya'} tidak dapat dicatat, diubah, atau dihapus lagi.
+              {openTws.length > 0 ? ` Pencatatan masih terbuka untuk Triwulan ${openTws.join(', ')}.` : ''}
+            </span>
           </p>
         )}
 
@@ -642,17 +764,23 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
                 { value: 'III', label: 'Triwulan III (Jul–Sep)' },
                 { value: 'IV', label: 'Triwulan IV (Okt–Des)' },
               ] as const
-            ).map((opt) => (
-              <Button
-                key={opt.value}
-                size="sm"
-                variant={twFilter === opt.value ? 'default' : 'ghost'}
-                className={twFilter === opt.value ? 'bg-brand-gradient' : ''}
-                onClick={() => setTwFilter(opt.value)}
-              >
-                {opt.label}
-              </Button>
-            ))}
+            ).map((opt) => {
+              const state = opt.value === 'all' ? null : twState(opt.value)
+              const closed = state === 'berakhir' || state === 'admin'
+              return (
+                <Button
+                  key={opt.value}
+                  size="sm"
+                  variant={twFilter === opt.value ? 'default' : 'ghost'}
+                  className={twFilter === opt.value ? 'bg-brand-gradient' : ''}
+                  title={state ? TRIWULAN_STATE_TEXT[state] : undefined}
+                  onClick={() => setTwFilter(opt.value)}
+                >
+                  {closed && <Lock aria-label={TRIWULAN_STATE_TEXT[state]} />}
+                  {opt.label}
+                </Button>
+              )
+            })}
           </div>
           <span className="text-xs text-muted-foreground">
             Periode Tahun <strong className="text-foreground">{year}</strong>
@@ -660,15 +788,34 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
         </div>
 
         {/* Summary Cards */}
+        {isIncidents ? (
+          <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-4">
+            <CardFilter label="Lihat semua catatan" active={nihilFilter === 'all'} onClick={() => showIncidents('all')}>
+              <StatCard tone="brand" label="Total Catatan" value={activeIncidentCount + nihilCount} icon={ListChecks} />
+            </CardFilter>
+            <CardFilter label="Lihat kejadian tercatat" active={nihilFilter === 'terjadi'} onClick={() => showIncidents('terjadi')}>
+              <StatCard tone="t" label="Kejadian Tercatat" value={activeIncidentCount} icon={History} />
+            </CardFilter>
+            <CardFilter label="Lihat tanda NIHIL" active={nihilFilter === 'nihil'} onClick={() => showIncidents('nihil')}>
+              <StatCard tone="r" label="NIHIL" value={nihilCount} icon={CheckCircle2} hint="Tidak ada kejadian" />
+            </CardFilter>
+            <StatCard
+              label="Risiko Belum Dicatat"
+              value={nihilTriwulan ? unrecordedCount : '-'}
+              icon={ListTodo}
+              hint={nihilTriwulan ? `Triwulan ${nihilTriwulan}` : 'Pilih triwulan'}
+            />
+          </div>
+        ) : (
         <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <CardFilter label="Lihat kejadian tercatat" active={tab === 'incidents'} onClick={() => setTab('incidents')}>
-            <StatCard tone="t" label="Kejadian Tercatat" value={activeIncidentCount} icon={History} />
-          </CardFilter>
           <CardFilter label="Lihat semua mitigasi" active={tab === 'mitigasi' && statusFilter === 'all'} onClick={() => showRtps('all')}>
             <StatCard tone="brand" label="Total Mitigasi (RTP)" value={scopedTwRtps.length} icon={ShieldCheck} hint={rtpCounts.Dibatalkan > 0 ? `Termasuk ${rtpCounts.Dibatalkan} dibatalkan` : undefined} />
           </CardFilter>
           <CardFilter label="Lihat RTP yang belum lengkap" active={tab === 'mitigasi' && statusFilter === INCOMPLETE} onClick={() => showRtps(INCOMPLETE)}>
             <StatCard label="Belum Lengkap" value={incompleteRows.length} icon={ListTodo} />
+          </CardFilter>
+          <CardFilter label="Lihat RTP belum dimulai" active={tab === 'mitigasi' && statusFilter === 'Belum Dimulai'} onClick={() => showRtps('Belum Dimulai')}>
+            <StatCard label="RTP Belum Dimulai" value={rtpCounts['Belum Dimulai']} icon={CircleDashed} />
           </CardFilter>
           <CardFilter label="Lihat RTP berjalan" active={tab === 'mitigasi' && statusFilter === 'Berjalan'} onClick={() => showRtps('Berjalan')}>
             <StatCard label="RTP Berjalan" value={rtpCounts.Berjalan} icon={Activity} />
@@ -680,21 +827,21 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
             <StatCard tone="st" label="RTP Terlambat" value={rtpCounts.Terlambat} icon={AlertTriangle} />
           </CardFilter>
         </div>
+        )}
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="gap-4">
-          <div className="no-scrollbar overflow-x-auto">
-            <TabsList>
-              <TabsTrigger value="mitigasi">
-                Mitigasi Risiko / RTP ({filteredRtps.length})
-              </TabsTrigger>
-              <TabsTrigger value="incidents">
-                Keterjadian Risiko ({filteredIncidents.length})
-              </TabsTrigger>
-              <TabsTrigger value="history">
-                Riwayat Progres ({historyRows.length})
-              </TabsTrigger>
-            </TabsList>
-          </div>
+          {!isIncidents && (
+            <div className="no-scrollbar overflow-x-auto">
+              <TabsList>
+                <TabsTrigger value="mitigasi">
+                  Mitigasi Risiko / RTP ({filteredRtps.length})
+                </TabsTrigger>
+                <TabsTrigger value="history">
+                  Riwayat Progres ({historyRows.length})
+                </TabsTrigger>
+              </TabsList>
+            </div>
+          )}
 
           {/* Filter Row */}
           <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 lg:flex-row lg:items-center">
@@ -703,7 +850,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari kejadian, pernyataan risiko, lokasi, pemicu, atau mitigasi..."
+                placeholder={isIncidents ? 'Cari kejadian, pernyataan risiko, lokasi, atau pemicu...' : 'Cari pernyataan risiko, mitigasi, penanggung jawab, atau progres...'}
                 className="pl-9"
               />
             </div>
@@ -762,7 +909,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
                       Catat kejadian risiko beserta tanggal kejadian, lokasi, pemicu, dan skor dampak/kemungkinannya.
                     </p>
                   </div>
-                  {canEdit && (
+                  {canEdit && openTws.length > 0 && (
                     <Button size="sm" className="bg-brand-gradient" onClick={() => openIncidentDialog()}>
                       <Plus /> Catat Kejadian Pertama
                     </Button>
@@ -782,7 +929,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
                           <span className="text-foreground">{risk?.event ?? '-'}</span>
                           {mode === 'company' && <span className="text-muted-foreground">{orgName(inc.orgId)}</span>}
                         </span>
-                        {canEdit && (
+                        {canEditTw(inc.triwulan) && (
                           <Button variant="ghost" size="icon-sm" aria-label={`Hapus tanda NIHIL ${risk?.number ?? ''}`} onClick={() => setDeleteTarget(inc)}>
                             <X />
                           </Button>
@@ -812,7 +959,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
                           )}
                           <span className="text-xs font-medium text-muted-foreground">{orgName(inc.orgId)}</span>
                         </div>
-                        {canEdit && (
+                        {canEditTw(inc.triwulan) && (
                           <div className="flex items-center gap-1">
                             <Button
                               variant="ghost"
@@ -899,7 +1046,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
                 statusFilter === 'all'
                   ? 'Belum ada rencana mitigasi (RTP) pada periode ini.'
                   : statusFilter === INCOMPLETE
-                    ? 'Semua RTP pada periode ini sudah punya catatan dan foto.'
+                    ? `Semua RTP sudah punya catatan dan foto ${twFilter === 'all' ? 'pada periode ini' : `pada Triwulan ${twFilter}`}.`
                     : `Tidak ada RTP berstatus ${statusFilter} pada periode ini.`
               }
             />
@@ -924,7 +1071,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
                       </div>
                       <span className="flex items-center gap-1 text-muted-foreground">
                         {formatDate(entry.reportDate)} · {entry.by}
-                        {canEdit && (
+                        {canEditTw(entryTriwulan(entry)) && (
                           <>
                             <Button variant="ghost" size="icon-sm" aria-label="Ubah catatan" onClick={() => editMonitoringEntry(entry)}><Pencil /></Button>
                             <Button variant="ghost" size="icon-sm" aria-label="Hapus catatan" onClick={() => setDeleteEntry(entry)}><Trash2 /></Button>
@@ -946,15 +1093,14 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
                           const att = attachments.find((a) => a.id === attId)
                           if (!att) return null
                           return att.url ? (
-                            <a
+                            <button
                               key={att.id}
-                              href={att.url}
-                              target="_blank"
-                              rel="noreferrer"
+                              type="button"
+                              onClick={() => (isPhoto(att) ? setPreviewAtt(att) : downloadAttachment(att))}
                               className="inline-flex items-center gap-1 rounded bg-accent px-2 py-0.5 text-[11px] font-medium text-brand hover:underline"
                             >
                               <Paperclip className="size-3" /> {att.name}
-                            </a>
+                            </button>
                           ) : (
                             <span
                               key={att.id}
@@ -976,6 +1122,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
 
       {/* Print / PDF Layout */}
       <MonitoringPrint
+        section={section}
         printTriwulans={printTriwulans}
         allScopedIncidents={allScopedIncidents}
         allScopedRtps={allScopedRtps}
@@ -995,6 +1142,7 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
         incError={incError}
         savingInc={savingInc}
         submitIncident={submitIncident}
+        isTriwulanClosed={twClosed}
       />
 
       <ConfirmDialog
@@ -1020,11 +1168,13 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
         onConfirm={submitNihil}
       />
 
+      <AttachmentPreviewDialog attachment={previewAtt} onClose={() => setPreviewAtt(null)} />
+
       {/* Dialog: Pemantauan Mitigasi / RTP */}
       <ProgressDialog
         activeDialog={activeDialog}
         setActiveDialog={setActiveDialog}
-        canEdit={canEdit}
+        canEdit={dialogEditable}
         uploadingFile={uploadingFile}
         handleUploadInDialog={handleUploadInDialog}
         dialogAttachments={dialogAttachments}
@@ -1034,6 +1184,8 @@ export function MonitoringView({ mode }: { mode: 'unit' | 'company' }) {
         submitMonitoring={submitMonitoring}
         onEditEntry={editMonitoringEntry}
         onDeleteEntry={setDeleteEntry}
+        entryAccess={(m) => (!canEdit ? 'readonly' : twClosed(entryTriwulan(m)) ? 'locked' : 'editable')}
+        dialogTriwulan={dialogTw}
       />
 
       <ConfirmDialog

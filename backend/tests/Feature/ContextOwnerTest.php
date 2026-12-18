@@ -35,11 +35,9 @@ class ContextOwnerTest extends TestCase
     {
         User::whereKey('u-keu')->update(['nip' => '9999', 'phone' => '0800']);
 
-        $public = collect($this->getJson('/api/public/login-options')->assertOk()->json('users'))->firstWhere('id', 'u-keu');
-        $this->assertSame(['', ''], [$public['nip'], $public['phone']]);
-
         $asUser = $this->actingAs(User::findOrFail('u-dst'), 'sanctum')->getJson('/api/bootstrap')->json('users');
-        $this->assertSame('', collect($asUser)->firstWhere('id', 'u-keu')['phone']);
+        $other = collect($asUser)->firstWhere('id', 'u-keu');
+        $this->assertSame(['', ''], [$other['nip'], $other['phone']]);
 
         $asAdmin = $this->actingAs(User::findOrFail('u-admin'), 'sanctum')->getJson('/api/bootstrap')->json('users');
         $this->assertSame('0800', collect($asAdmin)->firstWhere('id', 'u-keu')['phone']);

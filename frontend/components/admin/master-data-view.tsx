@@ -138,7 +138,8 @@ export function MasterDataView() {
       <Tabs defaultValue="matrix" className="gap-4">
         <div className="no-scrollbar overflow-x-auto">
           <TabsList>
-            <TabsTrigger value="matrix">Matriks &amp; Kemungkinan</TabsTrigger>
+            <TabsTrigger value="matrix">Matriks Risiko</TabsTrigger>
+            <TabsTrigger value="likelihood">Kriteria Kemungkinan</TabsTrigger>
             <TabsTrigger value="criteria">Kriteria Dampak</TabsTrigger>
             <TabsTrigger value="appetite">Selera Risiko &amp; Strategi</TabsTrigger>
             <TabsTrigger value="versions">Riwayat Perubahan</TabsTrigger>
@@ -167,7 +168,9 @@ export function MasterDataView() {
               </p>
             </Panel>
           </div>
+        </TabsContent>
 
+        <TabsContent value="likelihood" className="flex flex-col gap-4">
           <Panel
             title="Kriteria Kemungkinan"
             description="Seberapa sering risiko bisa terjadi"

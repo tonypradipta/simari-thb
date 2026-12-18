@@ -93,6 +93,15 @@ class IncidentController extends Controller
 
         $incId = $id ?? $validated['id'] ?? SimariService::uid('inc');
         $existing = RiskIncident::find($incId);
+        if ($existing && !in_array($existing->org_id, $scope, true)) {
+            return response()->json(['message' => 'Catatan di luar cakupan akses Anda.'], 403);
+        }
+        // Kejadian pada triwulan yang berakhir atau ditutup admin tidak dapat dicatat, dipindah, atau diubah.
+        foreach (array_unique(array_filter([$triwulan, $existing?->triwulan])) as $tw) {
+            if ($message = SimariService::triwulanClosedMessage($user, (int) $risk->year, $tw)) {
+                return response()->json(['message' => $message], 403);
+            }
+        }
         $sameQuarter = fn (bool $nihil) => RiskIncident::where('risk_id', $risk->id)
             ->where('year', (int) $risk->year)
             ->where('triwulan', $triwulan)
@@ -126,7 +135,7 @@ class IncidentController extends Controller
         RiskIncident::whereIn('id', $replaced)->delete();
 
         $this->syncRiskOccurrence($risk);
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log(
             $user,
             $existing ? 'Ubah Data' : 'Buat Data',
@@ -163,6 +172,9 @@ class IncidentController extends Controller
         if (now()->toDateString() < "{$year}-{$startMonth}-01") {
             return response()->json(['message' => "Triwulan {$triwulan} {$year} belum dimulai."], 422);
         }
+        if ($message = SimariService::triwulanClosedMessage($user, $year, $triwulan)) {
+            return response()->json(['message' => $message], 403);
+        }
 
         $recorded = RiskIncident::where('year', $year)->where('triwulan', $triwulan)->pluck('risk_id');
         $risks = Risk::whereIn('org_id', SimariService::scopeOrgIds($user))
@@ -188,7 +200,7 @@ class IncidentController extends Controller
         ]));
 
         if ($created->isNotEmpty()) {
-            SimariService::markChangedAfterReopen($user->org_id, $year);
+            SimariService::markConsolidationsChanged($user->org_id, $year);
             SimariService::log($user, 'Buat Data', "NIHIL Triwulan {$triwulan} {$year}", '-', "{$created->count()} risiko");
         }
 
@@ -209,10 +221,14 @@ class IncidentController extends Controller
             return response()->json(['message' => 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.'], 403);
         }
 
+        if ($message = SimariService::triwulanClosedMessage($user, (int) $risk->year, $incident->triwulan)) {
+            return response()->json(['message' => $message], 403);
+        }
+
         $label = $incident->incident_name;
         $incident->delete();
         $this->syncRiskOccurrence($risk);
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($user, 'Hapus Data', "Kejadian Risiko {$risk->number}", $label, 'dihapus');
 
         return response()->json([

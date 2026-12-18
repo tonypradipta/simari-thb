@@ -64,9 +64,58 @@ export function yearStatus(periods: Period[], year: number): 'aktif' | 'ditutup'
   const ofYear = periods.filter((p) => p.year === year)
   const annual = ofYear.find((p) => p.type === 'tahunan')
   const relevant = annual ? [annual] : ofYear
-  if (relevant.some((p) => p.status === 'aktif')) return 'aktif'
+  if (relevant.some((p) => p.status === 'aktif' || p.status === 'dibuka')) return 'aktif'
   if (relevant.length > 0 && relevant.every((p) => p.status === 'ditutup')) return 'ditutup'
   return null
+}
+
+export const TRIWULAN_RANGE: Record<Triwulan, { start: string; end: string }> = {
+  I: { start: '01-01', end: '03-31' },
+  II: { start: '04-01', end: '06-30' },
+  III: { start: '07-01', end: '09-30' },
+  IV: { start: '10-01', end: '12-31' },
+}
+
+/** Triwulan sebuah periode berjenis triwulan, dibaca dari labelnya atau tanggal mulainya. */
+export function periodTriwulan(p: Pick<Period, 'label' | 'openDate'>): Triwulan {
+  const lbl = p.label.toLowerCase()
+  if (lbl.includes('triwulan iv')) return 'IV'
+  if (lbl.includes('triwulan iii')) return 'III'
+  if (lbl.includes('triwulan ii')) return 'II'
+  if (lbl.includes('triwulan i')) return 'I'
+  return triwulanOfMonth(monthOfDate(p.openDate, 1))
+}
+
+export function findTriwulanPeriod(periods: Period[], year: number, tw: Triwulan): Period | undefined {
+  return periods.find((p) => p.year === year && p.type === 'triwulan' && periodTriwulan(p) === tw)
+}
+
+/**
+ * Status pencatatan satu triwulan bagi divisi:
+ * - `admin`: ditutup Super Admin lewat Periode Manajemen Risiko;
+ * - `berakhir`: tanggal hari ini sudah melewati akhir triwulan;
+ * - `belum`: triwulan belum dimulai;
+ * - `berjalan`: progres dan kejadian masih dapat dicatat;
+ * - `dibuka`: sudah lewat, tetapi dibuka kembali Super Admin sehingga catatannya dapat dicatat, diubah, atau dihapus.
+ * Aturan yang sama dipakai backend (SimariService::triwulanState).
+ */
+export type TriwulanState = 'berjalan' | 'belum' | 'berakhir' | 'admin' | 'dibuka'
+
+export function triwulanState(periods: Period[], year: number, tw: Triwulan, today: string): TriwulanState {
+  const period = findTriwulanPeriod(periods, year, tw)
+  if (period?.status === 'ditutup') return 'admin'
+  if (period?.status === 'dibuka') return 'dibuka'
+  const end = period?.closeDate || `${year}-${TRIWULAN_RANGE[tw].end}`
+  if (today > end) return 'berakhir'
+  const start = period?.openDate || `${year}-${TRIWULAN_RANGE[tw].start}`
+  if (today < start) return 'belum'
+  return 'berjalan'
+}
+
+/** Triwulan yang sudah tertutup untuk pencatatan (berakhir atau ditutup admin). */
+export function isTriwulanClosed(periods: Period[], year: number, tw: Triwulan, today: string): boolean {
+  const state = triwulanState(periods, year, tw, today)
+  return state === 'admin' || state === 'berakhir'
 }
 
 /** Tenggat laporan: periode tahunan bila ada, jika tidak tenggat periode aktif yang terdekat. */

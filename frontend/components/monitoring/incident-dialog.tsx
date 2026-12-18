@@ -21,6 +21,7 @@ export function IncidentDialog({
   incError,
   savingInc,
   submitIncident,
+  isTriwulanClosed,
 }: {
   incDialog: IncidentFormState | null
   setIncDialog: Dispatch<SetStateAction<IncidentFormState | null>>
@@ -29,7 +30,10 @@ export function IncidentDialog({
   incError: string
   savingInc: boolean
   submitIncident: () => Promise<void>
+  /** Triwulan yang sudah berakhir atau ditutup admin tidak dapat dipilih. */
+  isTriwulanClosed: (tw: Triwulan) => boolean
 }) {
+  const twClosed = !!incDialog && (!!incDialog.incidentDate || incDialog.isNihil) && isTriwulanClosed(incDialog.triwulan)
   return (
     <Dialog open={!!incDialog} onOpenChange={(o) => !o && setIncDialog(null)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -71,7 +75,10 @@ export function IncidentDialog({
                   id="inc-tw"
                   value={incDialog.triwulan}
                   onChange={(v) => setIncDialog({ ...incDialog, triwulan: v as Triwulan })}
-                  options={TRIWULAN_LIST.map((t) => ({ value: t, label: triwulanLabel(t) }))}
+                  options={TRIWULAN_LIST.filter((t) => !isTriwulanClosed(t) || t === incDialog.triwulan).map((t) => ({
+                    value: t,
+                    label: isTriwulanClosed(t) ? `${triwulanLabel(t)} – ditutup` : triwulanLabel(t),
+                  }))}
                 />
               </Field>
             ) : (
@@ -79,7 +86,13 @@ export function IncidentDialog({
                 label="Tanggal Kejadian"
                 htmlFor="inc-date"
                 required
-                hint={incDialog.incidentDate ? `Masuk ke ${triwulanLabel(incDialog.triwulan)}` : undefined}
+                hint={
+                  incDialog.incidentDate
+                    ? twClosed
+                      ? `${triwulanLabel(incDialog.triwulan)} sudah ditutup; kejadian pada triwulan ini tidak dapat dicatat lagi.`
+                      : `Masuk ke ${triwulanLabel(incDialog.triwulan)}`
+                    : undefined
+                }
                 className="md:col-span-2"
               >
                 <Input

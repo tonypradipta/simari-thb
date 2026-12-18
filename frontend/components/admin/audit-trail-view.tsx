@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Download, History, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable, type Column } from '@/components/shared/data-table'
 import { PageHeader, Panel, StatCard } from '@/components/shared/page-header'
 import { SimpleSelect } from '@/components/shared/simple-select'
+import { simariApi } from '@/lib/api'
 import { downloadCsv } from '@/lib/export/csv'
 import { formatDateTime } from '@/lib/format'
 import { useStore } from '@/lib/store'
@@ -16,7 +17,30 @@ import type { AuditLog } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 export function AuditTrailView() {
-  const { ready, audit, logExport, resetAuditLogs } = useStore()
+  const { ready, user, logExport } = useStore()
+  const [audit, setAudit] = useState<AuditLog[]>([])
+  const [loading, setLoading] = useState(true)
+  const isAdmin = user?.role === 'superadmin'
+
+  // Catatan audit hanya dimuat di halaman ini, tidak ikut data awal aplikasi.
+  useEffect(() => {
+    if (!isAdmin) return
+    let active = true
+    simariApi
+      .auditLogs()
+      .then((res) => {
+        if (active) setAudit(res.data)
+      })
+      .catch((err) => {
+        if (active) toast.error(err instanceof Error ? err.message : 'Gagal memuat audit trail')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [isAdmin])
 
   const [q, setQ] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
@@ -51,7 +75,8 @@ export function AuditTrailView() {
   const handleResetLogs = async () => {
     setResetting(true)
     try {
-      await resetAuditLogs()
+      await simariApi.resetAuditLogs()
+      setAudit([])
       resetFilters()
       toast.success('Seluruh catatan audit trail berhasil direset')
       setConfirmReset(false)
@@ -124,7 +149,7 @@ export function AuditTrailView() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Audit Trail"
-        description="Rekam jejak seluruh aktivitas login, perubahan data risiko, pemeriksaan laporan, dan pengaturan sistem"
+        description="Rekam jejak perubahan data risiko, pemeriksaan laporan, konsolidasi, dan pengaturan sistem"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" disabled={rows.length === 0} onClick={exportCsv}>
@@ -185,8 +210,8 @@ export function AuditTrailView() {
           columns={columns}
           rows={rows}
           pageSize={15}
-          emptyTitle="Belum ada catatan audit"
-          emptyDescription="Setiap aktivitas pengguna dan perubahan data akan terekam otomatis."
+          emptyTitle={loading ? 'Memuat catatan audit...' : 'Belum ada catatan audit'}
+          emptyDescription={loading ? undefined : 'Perubahan data penting dan keputusan laporan akan terekam otomatis.'}
         />
       </Panel>
 

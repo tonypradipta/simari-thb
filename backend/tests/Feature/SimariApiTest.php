@@ -14,15 +14,14 @@ class SimariApiTest extends TestCase
     use CompletesReport;
     use DatabaseTransactions;
 
-    public function test_health_and_public_login_options(): void
+    public function test_health_is_public_and_account_list_is_not(): void
     {
         $this->getJson('/api/health')
             ->assertOk()
             ->assertJson(['status' => 'ok', 'app' => 'SIMARI THB']);
 
         $this->getJson('/api/public/login-options')
-            ->assertOk()
-            ->assertJsonStructure(['users', 'orgs']);
+            ->assertNotFound();
     }
 
     public function test_login_validation_disabled_account_and_bootstrap_scoping(): void
@@ -158,8 +157,8 @@ class SimariApiTest extends TestCase
 
         $kons = $this->postJson('/api/consolidations', [
             'year' => 2026,
+            'triwulan' => 'I',
             'orgIds' => ['bag-distribusi'],
-            'riskCount' => 6,
         ])->assertCreated();
         $batchId = $kons->json('batch.id');
 
@@ -187,6 +186,7 @@ class SimariApiTest extends TestCase
 
     public function test_attachment_upload_and_delete(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
         $unitUser = User::findOrFail('u-dst');
         $this->actingAs($unitUser, 'sanctum');

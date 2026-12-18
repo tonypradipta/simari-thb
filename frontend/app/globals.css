@@ -237,7 +237,8 @@
 }
 
 .animate-stagger > * {
-  animation: simariFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* backwards, bukan both: setelah selesai, transform hover (card-interactive) tidak tertimpa animasi. */
+  animation: simariFadeUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .animate-stagger > *:nth-child(1) { animation-delay: 20ms; }
 .animate-stagger > *:nth-child(2) { animation-delay: 55ms; }
@@ -254,8 +255,8 @@
 }
 @media (hover: hover) {
   .card-interactive:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px -10px rgba(16, 45, 80, 0.14);
+    transform: translateY(-3px);
+    box-shadow: 0 14px 28px -10px rgba(16, 45, 80, 0.28);
   }
 }
 .card-interactive:active {

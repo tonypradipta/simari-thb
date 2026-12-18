@@ -241,6 +241,8 @@ function rowMatchesRisk(cellValue: string, targetRisk: Risk): boolean {
 export interface FgdImportResult {
   respondents: FgdRespondent[]
   totalRows: number
+  /** Baris yang nilai Kemungkinan atau Dampaknya kosong atau tidak dikenali. */
+  skippedRows: number
   matchedRisk: boolean
 }
 
@@ -330,6 +332,7 @@ export async function parseFgdQuestionnaireFile(file: File, targetRisk: Risk): P
   return {
     respondents,
     totalRows: dataRows.length,
+    skippedRows: candidateRows.length - respondents.length,
     matchedRisk,
   }
 }

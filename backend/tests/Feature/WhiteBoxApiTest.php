@@ -164,7 +164,7 @@ class WhiteBoxApiTest extends TestCase
         $this->actAsUnitUser();
         $this->putJson("/api/risks/{$risk->id}/assessment", [
             'stage' => 'inheren', 'likelihood' => 5, 'impact' => 5, 'date' => '2030-01-15', 'method' => 'fgd',
-            'fgd' => ['participants' => [['name' => 'R1', 'likelihood' => 5, 'impact' => 5]], 'tieResolution' => ''],
+            'fgd' => ['date' => '2030-01-15', 'respondents' => [['name' => 'R1', 'likelihood' => 5, 'impact' => 5]], 'notes' => '', 'tieResolution' => ''],
         ])->assertOk()->assertJsonPath('risk.inherent.level', 'Sangat Tinggi');
     }
 

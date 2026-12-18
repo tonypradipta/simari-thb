@@ -2,9 +2,10 @@
 
 import { formatDate } from '@/lib/format'
 import type { AppUser, Risk, RiskIncident, Triwulan } from '@/lib/types'
-import { PROBABILITY_LABELS, IMPACT_SCORE_LABELS, triwulanLabel, type RtpRow } from './monitoring-shared'
+import { PROBABILITY_LABELS, IMPACT_SCORE_LABELS, entryTriwulan, triwulanLabel, type RtpRow } from './monitoring-shared'
 
 export function MonitoringPrint({
+  section,
   printTriwulans,
   allScopedIncidents,
   allScopedRtps,
@@ -14,6 +15,7 @@ export function MonitoringPrint({
   year,
   risks,
 }: {
+  section: 'pengendalian' | 'keterjadian'
   printTriwulans: Triwulan[]
   allScopedIncidents: RiskIncident[]
   allScopedRtps: RtpRow[]
@@ -29,14 +31,15 @@ export function MonitoringPrint({
         const twIncidents = allScopedIncidents
           .filter((i) => i.triwulan === tw)
           .sort((a, b) => (a.incidentDate || '').localeCompare(b.incidentDate || ''))
-        const twRtps = allScopedRtps.filter((r) => r.triwulan === tw)
+        // Semua RTP tahun ini tampil di setiap triwulan; progresnya diambil dari catatan triwulan tersebut.
+        const twRtps = allScopedRtps
         const unitLabel =
           mode === 'company' ? 'PERUMDA AIR MINUM TIRTA HITA BULELENG' : orgName(user.orgId).toUpperCase()
 
         return (
           <div key={tw} className="mb-8 break-after-page">
             <h2 className="font-sans mb-2 text-center text-sm font-bold uppercase">
-              PEMANTAUAN TERHADAP KETERJADIAN RISIKO — TRIWULAN {tw}
+              {section === 'keterjadian' ? 'PEMANTAUAN TERHADAP KETERJADIAN RISIKO' : 'PEMANTAUAN PENGENDALIAN RISIKO'} — TRIWULAN {tw}
             </h2>
             <div className="mb-3 grid grid-cols-[180px_1fr] gap-y-0.5 text-[11px]">
               <span>Nama Unit Pemilik Risiko</span>
@@ -47,6 +50,7 @@ export function MonitoringPrint({
               <span>: {triwulanLabel(tw)}</span>
             </div>
 
+            {section === 'keterjadian' && (
             <table className="mb-6 w-full border-collapse text-[10px]">
               <thead>
                 <tr className="bg-slate-200 font-bold">
@@ -96,10 +100,9 @@ export function MonitoringPrint({
                 )}
               </tbody>
             </table>
+            )}
 
-            <h3 className="font-sans mb-2 text-center text-xs font-bold uppercase">
-              MITIGASI RISIKO — TRIWULAN {tw}
-            </h3>
+            {section === 'pengendalian' && (
             <table className="w-full border-collapse text-[10px]">
               <thead>
                 <tr className="bg-slate-200 font-bold">
@@ -113,26 +116,28 @@ export function MonitoringPrint({
                 {twRtps.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="border border-black px-2 py-2 text-center">
-                      Belum ada rencana mitigasi pada Triwulan {tw}.
+                      Belum ada rencana mitigasi pada periode {year}.
                     </td>
                   </tr>
                 ) : (
-                  twRtps.map((row, idx) => (
+                  twRtps.map((row, idx) => {
+                    const progress = row.entries.find((e) => entryTriwulan(e) === tw)
+                    return (
                     <tr key={row.id}>
                       <td className="border border-black px-2 py-1 text-center">{idx + 1}</td>
                       <td className="border border-black px-2 py-1">{row.risk.event}</td>
                       <td className="border border-black px-2 py-1">
                         {row.rtp.description}
-                        {row.latestMonitoring?.actualResult
-                          ? ` — Progres: ${row.latestMonitoring.actualResult}`
-                          : ''}
+                        {progress?.actualResult ? ` — Progres: ${progress.actualResult}` : ' — Belum ada progres'}
                       </td>
                       <td className="border border-black px-2 py-1">{orgName(row.risk.orgId)}</td>
                     </tr>
-                  ))
+                    )
+                  })
                 )}
               </tbody>
             </table>
+            )}
           </div>
         )
       })}

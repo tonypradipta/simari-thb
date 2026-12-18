@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Attachment;
-use App\Models\AuditLog;
 use App\Models\ConsolidationBatch;
 use App\Models\MasterCriteria;
 use App\Models\MasterVersion;
@@ -42,7 +41,6 @@ class BootstrapController extends Controller
             $attachments = Attachment::orderByDesc('uploaded_at')->get();
             $reports = UnitReport::all();
             $contexts = RiskContext::all();
-            $audit = AuditLog::orderByDesc('ts')->get();
         } else {
             $risks = Risk::whereIn('org_id', $scopeOrgIds)->orderByDesc('created_at_iso')->get();
             $riskIds = $risks->pluck('id')->all();
@@ -55,7 +53,6 @@ class BootstrapController extends Controller
             $reportOrgIds = array_values(array_unique(array_filter([$user->org_id, $userOrg?->parent_id, ...$scopeOrgIds])));
             $reports = UnitReport::whereIn('org_id', $reportOrgIds)->get();
             $contexts = RiskContext::whereIn('org_id', $scopeOrgIds)->get();
-            $audit = AuditLog::where('user_name', $user->name)->orderByDesc('ts')->limit(100)->get();
         }
 
         $notifications = AppNotification::orderByDesc('ts')
@@ -92,8 +89,8 @@ class BootstrapController extends Controller
             'incidents' => $incidents->map->toFrontendArray()->values(),
             'attachments' => $attachments->map->toFrontendArray()->values(),
             'reports' => $reports->map->toFrontendArray()->values(),
-            'consolidations' => ConsolidationBatch::orderByDesc('generated_at')->get()->map->toFrontendArray()->values(),
-            'audit' => $audit->map->toFrontendArray()->values(),
+            // Batch memuat cakupan seluruh divisi dan hanya dipakai halaman Super Admin.
+            'consolidations' => $user->role === 'superadmin' ? ConsolidationBatch::listed() : [],
             'notifications' => $notifications->map->toFrontendArray()->values(),
             'contexts' => $contexts->map->toFrontendArray()->values(),
             'masterVersions' => MasterVersion::latestFirst()->get()->map->toFrontendArray()->values(),

@@ -72,6 +72,9 @@ class RtpController extends Controller
 
         $rtpId = $id ?? $validated['id'] ?? SimariService::uid('rtp');
         $existing = Rtp::find($rtpId);
+        if ($existing && $existing->risk_id !== $risk->id) {
+            return response()->json(['ok' => false, 'message' => 'RTP ini milik risiko lain.'], 403);
+        }
 
         $rtp = Rtp::updateOrCreate(
             ['id' => $rtpId],
@@ -91,7 +94,7 @@ class RtpController extends Controller
             ]
         );
 
-        SimariService::markChangedAfterReopen($risk->org_id, (int) $risk->year);
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($user, $existing ? 'Ubah Data' : 'Buat Data', "RTP {$risk->number}", '-', "{$rtp->strategy} – {$rtp->status}");
 
         return response()->json(['ok' => true, 'rtp' => $rtp->toFrontendArray()], $existing ? 200 : 201);
@@ -122,6 +125,7 @@ class RtpController extends Controller
         $desc = $rtp->description;
         $rtp->delete();
 
+        SimariService::markConsolidationsChanged($risk->org_id, (int) $risk->year);
         SimariService::log($user, 'Hapus Draft', "RTP {$risk->number}", $desc, 'dihapus');
 
         return response()->json(['ok' => true]);

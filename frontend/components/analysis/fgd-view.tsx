@@ -72,6 +72,9 @@ function FgdRespondenForm({
         ? `${result.respondents.length} responden cocok untuk ${risk.number} (dari ${result.totalRows} baris)`
         : `${result.respondents.length} responden diimpor dari kuesioner`
       toast.success(noteText)
+      if (result.skippedRows > 0) {
+        toast.warning(`${result.skippedRows} baris tidak diimpor karena nilai Kemungkinan atau Dampaknya kosong atau tidak dikenali`)
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal membaca file kuesioner')
     } finally {

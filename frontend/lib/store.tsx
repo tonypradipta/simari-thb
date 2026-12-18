@@ -11,7 +11,6 @@ import type {
   Assessment,
   AssessmentStage,
   Attachment,
-  AuditLog,
   ConsolidationBatch,
   Evaluation,
   ExistingControl,
@@ -43,7 +42,6 @@ interface DataState {
   attachments: Attachment[]
   reports: UnitReport[]
   consolidations: ConsolidationBatch[]
-  audit: AuditLog[]
   notifications: AppNotification[]
   contexts: RiskContext[]
   masterVersions: MasterVersion[]
@@ -62,7 +60,6 @@ const emptyData: DataState = {
   attachments: [],
   reports: [],
   consolidations: [],
-  audit: [],
   notifications: [],
   contexts: [],
   masterVersions: [],
@@ -118,7 +115,7 @@ interface StoreValue extends DataState {
   reviewReport: (reportId: string, action: ReviewAction, note: string) => Promise<void>
   updateReportReview: (reportId: string, patch: Partial<UnitReport>) => Promise<void>
   deleteReport: (reportId: string) => Promise<void>
-  createConsolidation: (year: number, orgIds: string[], riskCount: number) => Promise<ConsolidationBatch>
+  createConsolidation: (year: number, triwulan: Triwulan, orgIds: string[], unitTitle: string) => Promise<ConsolidationBatch>
   deleteConsolidation: (id: string) => Promise<void>
   saveOrg: (o: Organization) => Promise<void>
   deleteOrg: (id: string) => Promise<void>
@@ -132,7 +129,6 @@ interface StoreValue extends DataState {
   markNotification: (id: string) => Promise<void>
   markAllNotifications: () => Promise<void>
   logExport: (record: string) => Promise<void>
-  resetAuditLogs: () => Promise<void>
   myNotifications: AppNotification[]
 }
 
@@ -191,7 +187,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       attachments: payload.attachments,
       reports: payload.reports,
       consolidations: payload.consolidations,
-      audit: payload.audit,
       notifications: payload.notifications,
       contexts: payload.contexts,
       masterVersions: payload.masterVersions,
@@ -206,15 +201,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ;(Object.keys(next) as (keyof DataState)[]).forEach(merge)
       return merged
     })
-  }, [])
-
-  const loadLoginOptions = useCallback(async () => {
-    try {
-      const res = await simariApi.loginOptions()
-      setData((d) => ({ ...d, users: res.users, orgs: res.orgs }))
-    } catch {
-      // Backend might be temporarily unreachable on first render; keep empty lists safely.
-    }
   }, [])
 
   const refresh = useCallback(async () => {
@@ -232,20 +218,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (active) applyBootstrap(payload)
         } catch {
           setAuthToken(null)
-          if (active) {
-            setUser(null)
-            await loadLoginOptions()
-          }
+          if (active) setUser(null)
         }
-      } else {
-        await loadLoginOptions()
       }
       if (active) setReady(true)
     })()
     return () => {
       active = false
     }
-  }, [applyBootstrap, loadLoginOptions])
+  }, [applyBootstrap])
 
   // Penyegaran otomatis: perubahan admin dan user saling terlihat tanpa memuat ulang halaman.
   const signedIn = !!user
@@ -260,10 +241,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (err instanceof ApiError && err.status === 401 && getAuthToken() === token) {
         setAuthToken(null)
         setUser(null)
-        await loadLoginOptions()
+        setData(emptyData)
       }
     }
-  }, [applyBootstrap, loadLoginOptions])
+  }, [applyBootstrap])
 
   const pathname = usePathname()
   useEffect(() => {
@@ -310,8 +291,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setAuthToken(null)
     setUser(null)
     setData(emptyData)
-    await loadLoginOptions()
-  }, [loadLoginOptions])
+  }, [])
 
   const updateProfile = useCallback(async (patch: { name: string; position: string; nip: string; phone: string }) => {
     const res = await simariApi.updateProfile(patch)
@@ -610,8 +590,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
-  const createConsolidation = useCallback(async (y: number, orgIds: string[], riskCount: number) => {
-    const res = await simariApi.createConsolidation(y, orgIds, riskCount)
+  const createConsolidation = useCallback(async (y: number, triwulan: Triwulan, orgIds: string[], unitTitle: string) => {
+    const res = await simariApi.createConsolidation(y, triwulan, orgIds, unitTitle)
     setData((d) => ({
       ...d,
       consolidations: [res.batch, ...d.consolidations],
@@ -713,16 +693,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const logExport = useCallback(async (record: string) => {
     try {
-      const res = await simariApi.logExport(record)
-      setData((d) => ({ ...d, audit: [res.auditLog, ...d.audit] }))
+      await simariApi.logExport(record)
     } catch {
       // Do not block client-side CSV download if audit call fails.
     }
-  }, [])
-
-  const resetAuditLogs = useCallback(async () => {
-    await simariApi.resetAuditLogs()
-    setData((d) => ({ ...d, audit: [] }))
   }, [])
 
   const risks = useMemo(() => withRecordedOccurrences(data.risks, data.incidents), [data.risks, data.incidents])
@@ -780,7 +754,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     markNotification,
     markAllNotifications,
     logExport,
-    resetAuditLogs,
     myNotifications,
   }
 

@@ -54,7 +54,9 @@ class ReportReadiness
         $require('UC/C belum dipilih pada', $risks->filter(fn ($r) => !in_array($r->cause_type, ['UC', 'C'], true)));
         $require('Penilaian Inheren belum diisi pada', $risks->filter(fn ($r) => !$r->inherent));
         $require('Penilaian Residual belum diisi pada', $risks->filter(fn ($r) => !$r->residual));
-        $require('Evaluasi Risiko belum diisi pada', $risks->filter(fn ($r) => !$r->evaluation));
+        // Risiko Rendah / Sangat Rendah non-fraud tidak tampil di Evaluasi Risiko (isLowRisk di frontend), jadi tidak wajib dievaluasi.
+        $isLow = fn (Risk $r) => !$isFraud($r) && in_array(($r->residual ?? $r->inherent)['level'] ?? null, ['Rendah', 'Sangat Rendah'], true);
+        $require('Evaluasi Risiko belum diisi pada', $risks->filter(fn ($r) => !$r->evaluation && !$isLow($r)));
         $require('RTP belum dibuat untuk', $needsTreatment->filter(fn ($r) => !$isFraud($r) && !$hasRtp($r)));
         if (SystemSetting::first()?->treated_assessment_enabled) {
             $require('Penilaian Treated Risk belum diisi pada', $needsTreatment->filter(fn ($r) => !$r->treated));

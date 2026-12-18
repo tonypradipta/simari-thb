@@ -100,6 +100,31 @@ class RiskEngine
         ];
     }
 
+    /** Nilai yang paling sering muncul, urut naik. Lebih dari satu berarti seri. */
+    public static function modes(array $values): array
+    {
+        $counts = array_count_values($values);
+        $modes = $counts ? array_keys($counts, max($counts), true) : [];
+        sort($modes);
+
+        return $modes;
+    }
+
+    /** Alasan hasil FGD tidak sesuai dengan jawaban respondennya; null bila sesuai. */
+    public static function fgdProblem(array $respondents, int $likelihood, int $impact, string $tieResolution): ?string
+    {
+        $tied = false;
+        foreach (['likelihood' => ['Kemungkinan', $likelihood], 'impact' => ['Dampak', $impact]] as $key => [$label, $chosen]) {
+            $modes = self::modes(array_map('intval', array_column($respondents, $key)));
+            if (!in_array($chosen, $modes, true)) {
+                return "Nilai {$label} tidak sesuai dengan modus jawaban responden (" . implode(', ', $modes) . ').';
+            }
+            $tied = $tied || count($modes) > 1;
+        }
+
+        return $tied && trim($tieResolution) === '' ? 'Alasan penetapan skor wajib diisi karena modus lebih dari satu.' : null;
+    }
+
     public static function isFraud(string $category, bool $fraudIndicator): bool
     {
         return $category === 'Risiko Fraud/Korupsi' || $fraudIndicator;

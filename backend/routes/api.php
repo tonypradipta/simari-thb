@@ -27,11 +27,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => 'SIMARI THB']));
 
-Route::get('/public/login-options', [AuthController::class, 'loginOptions']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
-
-Route::get('/attachments/{id}/download', [AttachmentController::class, 'download']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
@@ -76,6 +73,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Attachments
         Route::get('/attachments', [AttachmentController::class, 'index']);
         Route::post('/attachments', [AttachmentController::class, 'store']);
+        Route::get('/attachments/{id}/download', [AttachmentController::class, 'download']);
         Route::delete('/attachments/{id}', [AttachmentController::class, 'destroy']);
 
         // Risk Context
@@ -94,6 +92,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Consolidations
     Route::get('/consolidations', [ConsolidationController::class, 'index']);
     Route::post('/consolidations', [ConsolidationController::class, 'store']);
+    Route::get('/consolidations/{id}/document', [ConsolidationController::class, 'document']);
+    Route::get('/consolidations/{id}/photos/{attachmentId}', [ConsolidationController::class, 'photo']);
     Route::delete('/consolidations/{id}', [ConsolidationController::class, 'destroy']);
 
     // Admin & Governance

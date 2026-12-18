@@ -1,5 +1,6 @@
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   Building2,
   CalendarRange,
@@ -47,7 +48,8 @@ export const USER_NAV: NavGroup[] = [
   {
     label: 'Perlakuan & Pemantauan',
     items: [
-      { label: 'Monitoring Pengendalian', href: '/unit/monitoring', icon: Activity },
+      { label: 'Pengendalian Risiko', href: '/unit/monitoring', icon: Activity },
+      { label: 'Keterjadian Risiko', href: '/unit/keterjadian', icon: AlertTriangle },
       { label: 'Peta Risiko', href: '/unit/peta-risiko', icon: Grid3x3 },
     ],
   },
@@ -76,7 +78,8 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { label: 'Seluruh Risk Register', href: '/admin/risk-register', icon: ListChecks },
       { label: 'Pemeriksaan Laporan', href: '/admin/pemeriksaan', icon: ClipboardCheck },
-      { label: 'Monitoring Pengendalian', href: '/admin/monitoring', icon: Activity },
+      { label: 'Pengendalian Risiko', href: '/admin/monitoring', icon: Activity },
+      { label: 'Keterjadian Risiko', href: '/admin/keterjadian', icon: AlertTriangle },
       { label: 'Peta Risiko Perusahaan', href: '/admin/peta-risiko', icon: Grid3x3 },
     ],
   },

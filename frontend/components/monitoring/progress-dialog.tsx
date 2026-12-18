@@ -1,7 +1,8 @@
 'use client'
 
 import type { Dispatch, SetStateAction } from 'react'
-import { AlertTriangle, ClipboardCheck, FileUp, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { AlertTriangle, ClipboardCheck, FileUp, Loader2, Lock, Pencil, Trash2 } from 'lucide-react'
+import { AttachmentThumbnail } from '@/components/shared/attachment-file'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -11,7 +12,7 @@ import { RtpStatusBadge } from '@/components/shared/badges'
 import { Field } from '@/components/shared/page-header'
 import { SimpleSelect } from '@/components/shared/simple-select'
 import { formatDate, formatRtpMonths } from '@/lib/format'
-import type { Attachment, MonitoringEntry, RtpStatus } from '@/lib/types'
+import type { Attachment, MonitoringEntry, RtpStatus, Triwulan } from '@/lib/types'
 import { RTP_STATUSES, EFFECTIVENESS_OPTIONS, type MonitoringFormState } from './monitoring-shared'
 
 export function ProgressDialog({
@@ -27,6 +28,8 @@ export function ProgressDialog({
   submitMonitoring,
   onEditEntry,
   onDeleteEntry,
+  entryAccess,
+  dialogTriwulan,
 }: {
   activeDialog: MonitoringFormState | null
   setActiveDialog: Dispatch<SetStateAction<MonitoringFormState | null>>
@@ -40,6 +43,10 @@ export function ProgressDialog({
   submitMonitoring: () => Promise<void>
   onEditEntry: (entry: MonitoringEntry) => void
   onDeleteEntry: (entry: MonitoringEntry) => void
+  /** Catatan pada triwulan yang sudah lewat terkunci sampai Super Admin membuka kembali triwulannya. */
+  entryAccess: (entry: MonitoringEntry) => 'editable' | 'locked' | 'readonly'
+  /** Triwulan dari tanggal pelaporan di form; foto bukti yang tampil hanya milik triwulan ini. */
+  dialogTriwulan: Triwulan | null
 }) {
   // Lampiran lama selain foto tidak dapat ditautkan ke catatan baru.
   const dialogPhotos = dialogAttachments.filter((a) => a.mime.startsWith('image/'))
@@ -163,12 +170,12 @@ export function ProgressDialog({
                   {!hasPhoto && (
                     <p role="note" className="flex items-start gap-2 rounded-md bg-risk-t/10 px-3 py-2 text-xs text-foreground">
                       <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-risk-t" aria-hidden />
-                      RTP ini belum punya foto bukti. Catatan tetap bisa disimpan, tetapi laporan divisi belum bisa diajukan sampai fotonya ada.
+                      Belum ada foto bukti untuk Triwulan {dialogTriwulan}. Catatan tetap bisa disimpan, tetapi laporan divisi belum bisa diajukan sampai fotonya ada.
                     </p>
                   )}
                   {dialogPhotos.length === 0 ? (
                     <p className="text-[11px] text-muted-foreground">
-                      Belum ada foto pada risiko ini. Unggah foto bukti di atas; foto akan tampil pada konsolidasi laporan.
+                      Belum ada foto bukti untuk Triwulan {dialogTriwulan}. Unggah foto di atas; foto triwulan sebelumnya tidak ditampilkan di sini dan tetap tersimpan pada catatannya.
                     </p>
                   ) : (
                     <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto rounded-lg border p-2.5">
@@ -188,10 +195,7 @@ export function ProgressDialog({
                                 })
                               }
                             />
-                            {att.url && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={att.url} alt="" loading="lazy" className="size-9 shrink-0 rounded border object-cover" />
-                            )}
+                            {att.url && <AttachmentThumbnail attachment={att} className="size-9 shrink-0 rounded border object-cover" />}
                             <span className="truncate font-medium">{att.name}</span>
                             <span className="truncate text-[11px] text-muted-foreground">({att.description})</span>
                           </label>
@@ -228,10 +232,14 @@ export function ProgressDialog({
                         {activeDialog.entryId === m.id && (
                           <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-brand">Sedang diubah</span>
                         )}
-                        {canEdit && (
+                        {entryAccess(m) === 'editable' ? (
                           <span className="ml-auto flex items-center gap-1">
                             <Button variant="ghost" size="icon-sm" aria-label="Ubah catatan" onClick={() => onEditEntry(m)}><Pencil /></Button>
                             <Button variant="ghost" size="icon-sm" aria-label="Hapus catatan" onClick={() => onDeleteEntry(m)}><Trash2 /></Button>
+                          </span>
+                        ) : entryAccess(m) === 'locked' && (
+                          <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-muted-foreground" title="Triwulan sudah ditutup. Minta Super Admin membukanya kembali untuk mengubah catatan ini.">
+                            <Lock className="size-3" aria-hidden /> Terkunci
                           </span>
                         )}
                       </div>

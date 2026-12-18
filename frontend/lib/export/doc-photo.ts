@@ -1,4 +1,5 @@
-import type { Attachment } from '@/lib/types'
+import { apiBlob } from '@/lib/api'
+import type { Attachment, ConsolidationDocument } from '@/lib/types'
 
 /** Semua foto dokumentasi dibuat 4:3; di kertas menjadi 8 x 6 cm, tiga per baris pada A4 mendatar. */
 const PHOTO_WIDTH = 960
@@ -11,14 +12,12 @@ const cache = new Map<string, string>()
 export const isPhoto = (att: Attachment) => att.mime.startsWith('image/')
 
 /** Foto 4:3 sebagai data URL JPEG; null bila berkasnya tidak dapat dibuka. */
-export async function loadDocPhoto(att: Attachment): Promise<string | null> {
-  const cached = cache.get(att.id)
+async function loadDocPhoto(batchId: string, attachmentId: string): Promise<string | null> {
+  const key = `${batchId}/${attachmentId}`
+  const cached = cache.get(key)
   if (cached) return cached
-  if (!att.url) return null
   try {
-    const res = await fetch(att.url)
-    if (!res.ok) return null
-    const image = await createImageBitmap(await res.blob())
+    const image = await createImageBitmap(await apiBlob(`/consolidations/${batchId}/photos/${attachmentId}`))
     const canvas = document.createElement('canvas')
     canvas.width = PHOTO_WIDTH
     canvas.height = PHOTO_HEIGHT
@@ -38,15 +37,15 @@ export async function loadDocPhoto(att: Attachment): Promise<string | null> {
     image.close()
 
     const dataUrl = canvas.toDataURL('image/jpeg', 0.86)
-    cache.set(att.id, dataUrl)
+    cache.set(key, dataUrl)
     return dataUrl
   } catch {
     return null
   }
 }
 
-/** Hasil per id lampiran. Lampiran yang bukan foto tidak disertakan. */
-export async function loadDocPhotos(attachments: Attachment[]): Promise<Record<string, string | null>> {
-  const entries = await Promise.all(attachments.filter(isPhoto).map(async (a) => [a.id, await loadDocPhoto(a)] as const))
-  return Object.fromEntries(entries)
+/** Foto dokumen konsolidasi per id lampiran. */
+export async function loadDocPhotos(doc: ConsolidationDocument): Promise<Record<string, string | null>> {
+  const ids = [...new Set(doc.groups.flatMap((g) => g.docs.map((d) => d.attachmentId)))]
+  return Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadDocPhoto(doc.batchId, id)] as const)))
 }

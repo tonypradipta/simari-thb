@@ -95,6 +95,23 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
         }
       />
 
+      {mode === 'unit' && (
+        <nav aria-label="Pintasan" className="animate-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { href: '/unit/risk-register/baru', label: 'Tambah risiko baru', icon: ListChecks },
+            { href: '/unit/monitoring', label: 'Catat progres pengendalian', icon: ShieldCheck },
+            { href: '/unit/keterjadian?catat=1', label: 'Catat keterjadian risiko', icon: AlertTriangle },
+            { href: '/unit/laporan', label: 'Ajukan laporan divisi', icon: ClipboardCheck },
+          ].map((q) => (
+            <Link key={q.href} href={q.href} className="card-interactive flex items-center gap-3 rounded-xl bg-brand-gradient p-4 text-sm font-medium text-primary-foreground shadow-sm outline-none hover:opacity-95 focus-visible:ring-3 focus-visible:ring-ring/50">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15 text-sky"><q.icon className="size-4" aria-hidden /></span>
+              {q.label}
+              <ArrowRight className="ml-auto size-4 shrink-0 text-primary-foreground/70" aria-hidden />
+            </Link>
+          ))}
+        </nav>
+      )}
+
       {mode === 'unit' && myReport && (
         <div className="flex flex-col gap-3 rounded-xl bg-brand-gradient p-5 text-primary-foreground md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-1">
@@ -192,22 +209,6 @@ export function RiskDashboard({ mode }: { mode: 'unit' | 'company' }) {
           </ul>
         </Panel>
       </div>
-
-      {mode === 'unit' && (
-        <div className="animate-stagger grid gap-3 sm:grid-cols-3">
-          {[
-            { href: '/unit/risk-register/baru', label: 'Tambah risiko baru', icon: ListChecks },
-            { href: '/unit/monitoring', label: 'Perbarui monitoring RTP', icon: ShieldCheck },
-            { href: '/unit/laporan', label: 'Ajukan laporan divisi', icon: ClipboardCheck },
-          ].map((q) => (
-            <Link key={q.href} href={q.href} className="card-interactive flex items-center gap-3 rounded-xl border bg-card p-4 text-sm font-medium hover:border-sky">
-              <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-brand"><q.icon className="size-4" aria-hidden /></span>
-              {q.label}
-              <ArrowRight className="ml-auto size-4 text-muted-foreground" aria-hidden />
-            </Link>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

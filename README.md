@@ -36,7 +36,7 @@ flowchart LR
 
 - **Dashboard, Peta Risiko, Seluruh Risk Register, dan Monitoring** untuk memantau semua divisi.
 - **Pemeriksaan Laporan**: setujui, minta revisi, kunci, atau buka kembali.
-- **Konsolidasi Laporan**: gabungan laporan divisi ke Word/PDF lengkap dengan foto dokumentasi.
+- **Konsolidasi Laporan**: gabungan laporan divisi per triwulan ke Word/PDF lengkap dengan foto. Isi setiap batch diarsipkan saat dibuat.
 - **Master Data**: kriteria kemungkinan dan dampak dengan riwayat perubahan otomatis.
 - **Organisasi, Pengguna, Periode, Pengaturan, dan Audit Trail**.
 
@@ -90,7 +90,6 @@ Sesuaikan `DB_USERNAME` dan `DB_PASSWORD` di `backend/.env` dengan MySQL Anda, l
 
 ```powershell
 php artisan migrate --seed
-php artisan storage:link
 php artisan serve
 ```
 
@@ -145,6 +144,8 @@ npm ci
 
 Setelah itu jalankan ulang backend dan frontend. Perintah `migrate` hanya menambah perubahan tabel, data yang ada tidak dihapus.
 
+Foto bukti disimpan di folder privat. Jika masih ada foto lama di folder publik, ikuti [docs/audit-final/MIGRASI.md](docs/audit-final/MIGRASI.md).
+
 ## Menjalankan Tes Backend
 
 Tes memakai database terpisah bernama `simari_thb_test` (lihat `backend/.env.testing`). Buat database itu sekali, lalu dari folder `backend`:
@@ -162,7 +163,6 @@ php artisan test
 | Koneksi database gagal | MySQL menyala, database `simari_thb` sudah dibuat, dan isian `DB_*` di `backend/.env` benar |
 | Frontend tidak terhubung ke backend | Backend berjalan dan `NEXT_PUBLIC_API_URL` di `frontend/.env.local` benar; jalankan ulang frontend setelah mengubahnya |
 | Error tabel atau kolom tidak ditemukan | Jalankan `php artisan migrate` setelah mengambil pembaruan |
-| `storage:link` gagal di Windows | Jalankan terminal sebagai Administrator |
 | Foto bukti ditolak | Hanya JPG dan PNG yang diterima, dengan batas ukuran di menu Pengaturan |
 | Ingin mengulang data demo | `php artisan migrate:fresh --seed` **menghapus semua data**; gunakan hanya di database lokal |
 

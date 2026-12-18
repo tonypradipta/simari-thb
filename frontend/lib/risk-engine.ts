@@ -1,4 +1,4 @@
-import type { RiskCategory, RiskLevel, TreatmentStrategy } from './types'
+import type { Risk, RiskCategory, RiskLevel, TreatmentStrategy } from './types'
 
 export const POLICY_VERSION = 'PMR-2024 v1.0'
 
@@ -222,4 +222,13 @@ export function computeMode(values: number[]): { mode: number | null; candidates
 
 export function isFraud(category: RiskCategory, fraudIndicator: boolean) {
   return category === 'Risiko Fraud/Korupsi' || fraudIndicator
+}
+
+/**
+ * Risiko yang tingkat terkininya (residual, atau inheren bila belum ada) sudah Rendah / Sangat Rendah dan bukan fraud
+ * tidak perlu dievaluasi, jadi tidak tampil di Evaluasi Risiko. Sama dengan ReportReadiness::isLowRisk di backend.
+ */
+export function isLowRisk(r: Pick<Risk, 'residual' | 'inherent' | 'category' | 'fraudIndicator'>) {
+  const level = (r.residual ?? r.inherent)?.level
+  return (level === 'Rendah' || level === 'Sangat Rendah') && !isFraud(r.category, r.fraudIndicator)
 }

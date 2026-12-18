@@ -20,6 +20,7 @@ class RiskDeletionTest extends TestCase
 
     public function test_active_risk_can_be_deleted_with_all_related_data(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
         $this->actingAs(User::findOrFail('u-dst'), 'sanctum');
         UnitReport::where('org_id', 'bag-distribusi')->where('year', 2026)->update(['status' => 'Draft']);
@@ -41,7 +42,7 @@ class RiskDeletionTest extends TestCase
 
         $rtpIds = Rtp::where('risk_id', 'r-1')->pluck('id');
         $this->assertNotEmpty($rtpIds);
-        $this->assertCount(1, Storage::disk('public')->files('attachments'));
+        $this->assertCount(1, Storage::disk('local')->files('attachments'));
 
         $this->deleteJson('/api/risks/r-1')->assertOk();
 
@@ -50,7 +51,7 @@ class RiskDeletionTest extends TestCase
         $this->assertSame(0, MonitoringEntry::whereIn('rtp_id', $rtpIds)->count());
         $this->assertSame(0, RiskIncident::where('risk_id', 'r-1')->count());
         $this->assertSame(0, Attachment::where('risk_id', 'r-1')->count());
-        $this->assertCount(0, Storage::disk('public')->files('attachments'));
+        $this->assertCount(0, Storage::disk('local')->files('attachments'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'Hapus Data', 'next' => 'dihapus']);
     }
 

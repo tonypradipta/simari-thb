@@ -30,7 +30,7 @@ class PeriodController extends Controller
             'openDate' => ['required', 'string', 'max:32'],
             'closeDate' => ['required', 'string', 'max:32'],
             'deadline' => ['required', 'string', 'max:32'],
-            'status' => ['required', 'in:draft,aktif,ditutup'],
+            'status' => ['required', 'in:draft,aktif,ditutup,dibuka'],
             'admin' => ['nullable', 'string'],
         ]);
 
@@ -57,6 +57,21 @@ class PeriodController extends Controller
             // Satu notifikasi per divisi agar status "dibaca" tidak saling memengaruhi.
             foreach (Organization::where('is_reporting_unit', true)->where('active', true)->pluck('id') as $orgId) {
                 SimariService::notify('Periode baru dibuka', "{$period->name} telah dibuka.", '/unit/dashboard', ['role' => 'user', 'orgId' => $orgId]);
+            }
+        }
+        // Penutupan / pembukaan kembali triwulan memengaruhi pencatatan progres dan kejadian setiap divisi.
+        $prevStatus = $prev?->status;
+        if ($period->type === 'triwulan' && $period->status !== $prevStatus
+            && (in_array($period->status, ['ditutup', 'dibuka'], true) || in_array($prevStatus, ['ditutup', 'dibuka'], true))) {
+            $tw = SimariService::periodTriwulan($period);
+            $name = "Triwulan {$tw} {$period->year}";
+            [$title, $body] = match (true) {
+                $period->status === 'ditutup' => ["{$name} ditutup", "Pencatatan progres pengendalian dan keterjadian risiko {$name} telah ditutup oleh Super Admin."],
+                $period->status === 'dibuka' || $prevStatus === 'ditutup' => ["{$name} dibuka kembali", "Super Admin membuka kembali {$name}: catatan progres pengendalian dan keterjadian risiko triwulan ini dapat dicatat, diubah, atau dihapus."],
+                default => ["{$name} mengikuti jadwal", "{$name} kembali mengikuti jadwalnya; bila tanggal akhirnya sudah lewat, catatannya tidak dapat diubah lagi."],
+            };
+            foreach (Organization::where('is_reporting_unit', true)->where('active', true)->pluck('id') as $orgId) {
+                SimariService::notify($title, $body, '/unit/monitoring', ['role' => 'user', 'orgId' => $orgId]);
             }
         }
 

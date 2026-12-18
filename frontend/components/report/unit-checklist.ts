@@ -1,6 +1,6 @@
 import { activeRtps } from '@/components/report/division-report-data'
 import { isPhoto } from '@/lib/export/doc-photo'
-import { isFraud } from '@/lib/risk-engine'
+import { isFraud, isLowRisk } from '@/lib/risk-engine'
 import type { Attachment, MonitoringEntry, Risk, RiskContext, Rtp } from '@/lib/types'
 
 export interface ChecklistEvaluationItem {
@@ -84,7 +84,8 @@ export function evaluateUnitChecklist({
   if (missingInherent.length > 0) analysisReasonParts.push(`Penilaian Inheren belum diisi pada ${summarizeRiskNumbers(missingInherent)}`)
   if (missingResidual.length > 0) analysisReasonParts.push(`Penilaian Residual belum diisi pada ${summarizeRiskNumbers(missingResidual)}`)
 
-  const missingEvaluation = unitRisks.filter((r) => !r.evaluation)
+  // Risiko yang sudah Rendah / Sangat Rendah tidak tampil di Evaluasi Risiko, jadi tidak wajib dievaluasi.
+  const missingEvaluation = unitRisks.filter((r) => !r.evaluation && !isLowRisk(r))
   const missingRtp = needsTreatmentRisks.filter((r) => !hasRtp(r))
   const evaluationOk = unitRisks.length > 0 && missingEvaluation.length === 0 && missingRtp.length === 0
   const evaluationReasonParts: string[] = []

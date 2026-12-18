@@ -466,7 +466,6 @@ class SimariSeeder extends Seeder
         );
 
         $auditLogs = [
-            ['id' => 'log-1', 'ts' => '2026-03-12T07:45:00', 'user_name' => 'I Wayan Budi Lastama', 'role' => 'user', 'action' => 'Login', 'record' => '-', 'prev' => '-', 'next' => '-', 'reason' => ''],
             ['id' => 'log-2', 'ts' => '2026-03-11T15:02:00', 'user_name' => 'I Wayan Budi Lastama', 'role' => 'user', 'action' => 'Perubahan Skor Risiko', 'record' => 'R-DST-2026-001 (Residual)', 'prev' => 'K4 x D4 = 19 (Tinggi)', 'next' => 'K3 x D4 = 17 (Tinggi)', 'reason' => 'Hasil FGD residual'],
             ['id' => 'log-5', 'ts' => '2026-03-05T11:40:00', 'user_name' => 'Super Admin', 'role' => 'superadmin', 'action' => 'Perubahan Master Data', 'record' => 'Kriteria Dampak – Risiko Operasional', 'prev' => 'v0.9', 'next' => 'v1.0', 'reason' => 'Penyesuaian pedoman'],
             ['id' => 'log-6', 'ts' => '2026-01-05T08:00:00', 'user_name' => 'Super Admin', 'role' => 'superadmin', 'action' => 'Buat Data', 'record' => 'Periode Manajemen Risiko 2026', 'prev' => '-', 'next' => 'Aktif', 'reason' => ''],

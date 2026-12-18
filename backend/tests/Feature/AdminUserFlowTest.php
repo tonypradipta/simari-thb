@@ -79,7 +79,8 @@ class AdminUserFlowTest extends TestCase
 
     public function test_only_approved_reports_can_be_consolidated(): void
     {
-        $this->as('u-admin')->postJson('/api/consolidations', ['year' => 2026, 'orgIds' => ['bag-umum'], 'riskCount' => 1])->assertStatus(422);
+        $this->as('u-admin')->postJson('/api/consolidations', ['year' => 2026, 'triwulan' => 'I', 'orgIds' => ['bag-umum']])
+            ->assertStatus(422)->assertJsonPath('message', 'Hanya laporan yang sudah disetujui yang dapat dikonsolidasikan. Muat ulang halaman.');
     }
 
     public function test_deactivated_account_is_signed_out(): void

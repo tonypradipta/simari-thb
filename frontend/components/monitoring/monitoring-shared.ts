@@ -22,6 +22,11 @@ export function inferTriwulanFromDate(dateStr?: string): Triwulan {
   return dateStr ? triwulanOfMonth(monthOfDate(dateStr, 1)) : 'I'
 }
 
+/** Progres dicatat per triwulan sesuai tanggal laporannya; daftar RTP sendiri tetap sama sepanjang tahun. */
+export function entryTriwulan(entry: Pick<MonitoringEntry, 'reportDate'>): Triwulan {
+  return inferTriwulanFromDate(entry.reportDate)
+}
+
 export function triwulanLabel(tw: Triwulan) {
   if (tw === 'I') return 'Triwulan I (Jan–Mar)'
   if (tw === 'II') return 'Triwulan II (Apr–Jun)'
@@ -37,12 +42,14 @@ export interface RtpRow {
   id: string
   rtp: Rtp
   risk: Risk
-  triwulan: Triwulan
+  /** Semua catatan progres RTP ini, terbaru lebih dulu. */
+  entries: MonitoringEntry[]
+  /** Catatan terbaru pada triwulan yang sedang dipilih (atau sepanjang tahun). */
   latestMonitoring?: MonitoringEntry
   effectiveStatus: RtpStatus
   hasNote: boolean
   hasPhoto: boolean
-  /** Catatan dan foto sudah ada, atau RTP dibatalkan sehingga tidak perlu dipantau. */
+  /** Catatan dan foto pada triwulan terpilih sudah ada, atau RTP dibatalkan sehingga tidak perlu dipantau. */
   complete: boolean
 }
 

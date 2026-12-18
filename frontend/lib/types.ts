@@ -26,7 +26,8 @@ export interface AppUser {
 }
 
 export type PeriodType = 'tahunan' | 'triwulan'
-export type PeriodStatus = 'draft' | 'aktif' | 'ditutup'
+/** `dibuka`: triwulan yang sudah lewat dibuka kembali oleh Super Admin agar catatannya dapat diubah. */
+export type PeriodStatus = 'draft' | 'aktif' | 'ditutup' | 'dibuka'
 
 export interface Period {
   id: string
@@ -234,9 +235,48 @@ export interface UnitReport {
   changedAfterReopen?: boolean
 }
 
+export interface ConsolidationDoc {
+  /** "1.2" = kegiatan nomor 1 pada tabel, dokumentasi ke-2. */
+  number: string
+  caption: string
+  attachmentId: string
+  name: string
+}
+
+export interface ConsolidationGroup {
+  orgId: string
+  orgName: string
+  rows: {
+    no: number
+    riskId: string
+    event: string
+    owner: string
+    rtp: Pick<Rtp, 'id' | 'description' | 'pic' | 'outputIndicator' | 'target' | 'startDate' | 'endDate'> | null
+    realization: { id: string; reportDate: string; actualDate: string; obstacles: string } | null
+  }[]
+  docs: ConsolidationDoc[]
+}
+
+/** Isi dokumen konsolidasi yang diseleksi di server; dipakai pratinjau, Word, dan cetak. */
+export interface ConsolidationDocument {
+  batchId: string
+  /** false: batch lama tanpa arsip, isinya disusun ulang dari data terkini. */
+  archived: boolean
+  year: number
+  triwulan: Triwulan | null
+  periodStart: string
+  periodEnd: string
+  unitTitle: string
+  groups: ConsolidationGroup[]
+  review: { orgName: string; riskNumber: string; type: string; name: string; reason: string }[]
+}
+
 export interface ConsolidationBatch {
   id: string
   year: number
+  /** null: batch lama yang triwulannya tidak pernah disimpan. */
+  triwulan: Triwulan | null
+  archived: boolean
   orgIds: string[]
   riskCount: number
   generatedAt: string

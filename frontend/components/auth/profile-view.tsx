@@ -6,11 +6,13 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, InfoRow, PageHeader, Panel } from '@/components/shared/page-header'
+import { simariApi } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 import { useOrgName, useStore } from '@/lib/store'
+import type { AuditLog } from '@/lib/types'
 
 export function ProfileView() {
-  const { ready, user, orgs, scopeOrgIds, audit, updateProfile, changePassword } = useStore()
+  const { ready, user, orgs, scopeOrgIds, updateProfile, changePassword } = useStore()
   const orgName = useOrgName()
 
   const [name, setName] = useState('')
@@ -24,6 +26,7 @@ export function ProfileView() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [pwError, setPwError] = useState('')
   const [savingPw, setSavingPw] = useState(false)
+  const [myLogs, setMyLogs] = useState<AuditLog[]>([])
 
   useEffect(() => {
     if (user) {
@@ -34,11 +37,25 @@ export function ProfileView() {
     }
   }, [user])
 
+  // Dimuat ulang setelah profil berubah karena perubahannya ikut tercatat.
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    simariApi
+      .auditLogs('?mine=1&limit=8')
+      .then((res) => {
+        if (active) setMyLogs(res.data)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [user])
+
   if (!ready || !user) return null
 
   const userOrg = orgs.find((o) => o.id === user.orgId)
   const scopedOrgs = orgs.filter((o) => scopeOrgIds.includes(o.id))
-  const myLogs = audit.filter((a) => a.userName === user.name).slice(0, 8)
   const initials = user.name
     .split(' ')
     .slice(0, 2)
@@ -206,7 +223,7 @@ export function ProfileView() {
           </div>
         </Panel>
 
-        <Panel title="Aktivitas Terakhir Saya" description="Catatan log aktivitas akun pada sesi yang tersimpan" bodyClassName="p-0">
+        <Panel title="Aktivitas Terakhir Saya" description="Perubahan data terakhir yang dilakukan akun ini" bodyClassName="p-0">
           <ul className="divide-y">
             {myLogs.length === 0 && (
               <li className="px-5 py-8 text-center text-xs text-muted-foreground">

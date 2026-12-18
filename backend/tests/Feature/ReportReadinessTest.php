@@ -74,6 +74,28 @@ class ReportReadinessTest extends TestCase
         $this->assertSame([], ReportReadiness::problems(self::ORG, 2026));
     }
 
+    public function test_low_scored_fraud_still_needs_treatment_but_other_low_risks_do_not(): void
+    {
+        $risk = $this->risk();
+        $risk->update(['residual' => ['likelihood' => 1, 'impact' => 1, 'score' => 1, 'level' => 'Sangat Rendah'], 'treated' => null]);
+        $this->assertSame([], ReportReadiness::problems(self::ORG, 2026));
+        $risk->update(['fraud_indicator' => true]);
+        $this->assertProblem('Treated Risk belum diisi');
+        Rtp::where('risk_id', $risk->id)->update(['status' => 'Dibatalkan']);
+        $this->assertCount(2, ReportReadiness::problems(self::ORG, 2026));
+    }
+
+    public function test_manual_cause_is_enough_while_rca_is_still_a_draft(): void
+    {
+        $draft = ['whys' => [], 'rootCause' => '', 'fishbone' => [], 'status' => 'draft'];
+        $this->risk()->update(['cause' => 'Pipa tua', 'rca' => $draft]);
+        $this->assertSame([], ReportReadiness::problems(self::ORG, 2026));
+        $this->risk()->update(['cause' => '', 'rca' => $draft]);
+        $this->assertProblem('akar penyebab belum diisi');
+        $this->risk()->update(['rca' => ['rootCause' => 'Usia pipa'] + $draft]);
+        $this->assertSame([], ReportReadiness::problems(self::ORG, 2026));
+    }
+
     public function test_every_active_rtp_needs_monitoring_and_evidence(): void
     {
         $rtp = $this->makeRtp($this->risk());

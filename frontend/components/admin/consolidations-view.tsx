@@ -15,9 +15,10 @@ import { isPhoto, loadDocPhotos } from '@/lib/export/doc-photo'
 import { downloadWordDoc } from '@/lib/export/word'
 import { formatDateTime, formatMonthOnly, formatRtpMonths } from '@/lib/format'
 import { descendantIds, useOrgName, useStore } from '@/lib/store'
-import type { ConsolidationBatch } from '@/lib/types'
+import { simariApi } from '@/lib/api'
+import type { ConsolidationBatch, ConsolidationDocument, ConsolidationGroup, Triwulan } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { buildConsolidationGroups, buildWordBodyHtml, type ConsolidationGroup } from '@/components/admin/consolidation-document'
+import { buildWordBodyHtml, documentNote, UNKNOWN_QUARTER } from '@/components/admin/consolidation-document'
 
 type ConsolidationDisplayStatus = 'Belum Diperiksa' | 'Disetujui' | 'Perlu Revisi'
 
@@ -33,7 +34,7 @@ export function ConsolidationsView() {
 
   const [selectedOrgIds, setSelectedOrgIds] = useState<string[]>([])
   const [unitOwnerTitle, setUnitOwnerTitle] = useState('PERUMDA AIR MINUM TIRTA HITA BULELENG')
-  const [triwulan, setTriwulan] = useState<'I' | 'II' | 'III' | 'IV'>('II')
+  const [triwulan, setTriwulan] = useState<Triwulan>('II')
   const [previewBatchId, setPreviewBatchId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [confirmDeleteBatch, setConfirmDeleteBatch] = useState<ConsolidationBatch | null>(null)
@@ -59,7 +60,7 @@ export function ConsolidationsView() {
         }
 
         const displayStatus = toConsolidationDisplayStatus(rep.status)
-        const eligible = ['Disetujui', 'Dikunci'].includes(rep.status)
+        const eligible = ['Disetujui', 'Dikunci', 'Dikonsolidasikan'].includes(rep.status)
         return {
           org,
           report: rep,
@@ -79,36 +80,36 @@ export function ConsolidationsView() {
     [consolidations, previewBatchId],
   )
 
-  const previewGroups = useMemo(() => {
-    if (!activePreviewBatch) return []
-    return buildConsolidationGroups({
-      orgIds: activePreviewBatch.orgIds,
-      batchYear: activePreviewBatch.year,
-      orgs,
-      orgName,
-      risks,
-      rtps,
-      monitoring,
-      attachments,
-    })
-  }, [activePreviewBatch, orgs, orgName, risks, rtps, monitoring, attachments])
-
+  const [preview, setPreview] = useState<ConsolidationDocument | null>(null)
   const [photos, setPhotos] = useState<Record<string, string | null>>({})
+  const previewId = activePreviewBatch?.id
+  // Batch tanpa arsip mengikuti data terkini, jadi dimuat ulang saat batch berubah.
   useEffect(() => {
     let active = true
-    loadDocPhotos(previewGroups.flatMap((g) => g.docs.map((d) => d.attachment))).then((loaded) => {
-      if (active) setPhotos(loaded)
-    })
+    setPreview(null)
+    setPhotos({})
+    if (previewId) {
+      simariApi
+        .consolidationDocument(previewId)
+        .then(async ({ document }) => {
+          if (!active) return
+          setPreview(document)
+          const loaded = await loadDocPhotos(document)
+          if (active) setPhotos(loaded)
+        })
+        .catch((err) => active && toast.error(err instanceof Error ? err.message : 'Gagal memuat dokumen konsolidasi'))
+    }
     return () => {
       active = false
     }
-  }, [previewGroups])
-  const photosLoading = previewGroups.some((g) => g.docs.some((d) => photos[d.attachment.id] === undefined))
+  }, [previewId])
+  const previewGroups = preview?.groups ?? []
+  const photosLoading = !preview || previewGroups.some((g) => g.docs.some((d) => photos[d.attachmentId] === undefined))
 
   if (!ready) return null
 
   const readyCount = eligibleUnits.filter((u) => u.eligible).length
-  const consolidatedCount = eligibleUnits.filter((u) => u.report?.status === 'Dikonsolidasikan').length
+  const consolidatedCount = eligibleUnits.filter((u) => consolidations.some((c) => c.year === year && c.orgIds.includes(u.org.id))).length
   const flaggedCount = consolidations.filter((c) => c.flagged).length
 
   const selectedRiskCount = eligibleUnits
@@ -135,7 +136,7 @@ export function ConsolidationsView() {
     }
     setCreating(true)
     try {
-      const batch = await createConsolidation(year, selectedOrgIds, selectedRiskCount)
+      const batch = await createConsolidation(year, triwulan, selectedOrgIds, unitOwnerTitle.trim())
       toast.success(`Batch konsolidasi ${batch.id} berhasil dibuat`)
       setSelectedOrgIds([])
       setPreviewBatchId(batch.id)
@@ -147,25 +148,17 @@ export function ConsolidationsView() {
   }
 
   const exportWordBatch = async (batch: ConsolidationBatch) => {
-    const groups = buildConsolidationGroups({
-      orgIds: batch.orgIds,
-      batchYear: batch.year,
-      orgs,
-      orgName,
-      risks,
-      rtps,
-      monitoring,
-      attachments,
-    })
-    const wordPhotos = await loadDocPhotos(groups.flatMap((g) => g.docs.map((d) => d.attachment)))
-    const html = buildWordBodyHtml({
-      unitOwnerTitle: unitOwnerTitle.trim() || 'PERUMDA AIR MINUM TIRTA HITA BULELENG',
-      year: batch.year,
-      triwulan,
-      groups,
-      photos: wordPhotos,
-    })
-    const filename = `DAFTAR PEMANTAUAN KEGIATAN PENGENDALIAN Triwulan ${triwulan} ${batch.year}.doc`
+    let doc: ConsolidationDocument
+    try {
+      doc = (await simariApi.consolidationDocument(batch.id)).document
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memuat dokumen konsolidasi')
+      return
+    }
+    const { groups } = doc
+    const html = buildWordBodyHtml({ doc, photos: await loadDocPhotos(doc) })
+    const period = doc.triwulan ? `Triwulan ${doc.triwulan}` : UNKNOWN_QUARTER
+    const filename = `DAFTAR PEMANTAUAN KEGIATAN PENGENDALIAN ${period} ${batch.year}${doc.archived ? '' : ' (Rekonstruksi)'}.doc`
     downloadWordDoc(filename, html)
     const rowCount = groups.reduce((acc, g) => acc + g.rows.length, 0)
     logExport(`Ekspor Word Konsolidasi ${batch.id} (${rowCount} baris kegiatan)`)
@@ -185,6 +178,12 @@ export function ConsolidationsView() {
       sortValue: (c) => c.year,
       className: 'tabular-nums',
       cell: (c) => c.year,
+    },
+    {
+      key: 'triwulan',
+      header: 'Triwulan',
+      sortValue: (c) => c.triwulan ?? '',
+      cell: (c) => c.triwulan ?? <span className="text-xs text-muted-foreground">{UNKNOWN_QUARTER}</span>,
     },
     {
       key: 'scope',
@@ -260,7 +259,7 @@ export function ConsolidationsView() {
           <StatCard tone="brand" label="Siap Konsolidasi" value={readyCount} icon={ShieldCheck} hint="Status Disetujui / Dikunci" />
           <StatCard label="Sudah Dikonsolidasikan" value={consolidatedCount} icon={GitMerge} />
           <StatCard label="Total Batch" value={consolidations.length} icon={FileText} />
-          <StatCard label="Batch Ditandai" value={flaggedCount} icon={AlertTriangle} hint="Berubah setelah dibuka" />
+          <StatCard label="Batch Ditandai" value={flaggedCount} icon={AlertTriangle} hint="Data sumber berubah" />
         </div>
 
         <Panel
@@ -291,7 +290,7 @@ export function ConsolidationsView() {
                 <SimpleSelect
                   id="con-tw"
                   value={triwulan}
-                  onChange={(v) => setTriwulan(v as 'I' | 'II' | 'III' | 'IV')}
+                  onChange={(v) => setTriwulan(v as Triwulan)}
                   options={[
                     { value: 'I', label: 'Triwulan I' },
                     { value: 'II', label: 'Triwulan II' },
@@ -409,6 +408,16 @@ export function ConsolidationsView() {
             </div>
           }
         >
+          {!!preview?.review.length && (
+            <div className="no-print mb-4 rounded-lg border bg-muted/40 p-4 text-xs">
+              <p className="font-semibold">Perlu ditinjau ({preview.review.length}), tidak dimasukkan ke dokumen</p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                {preview.review.map((r, i) => (
+                  <li key={i}>{r.orgName}, {r.riskNumber}, {r.type} {r.name}: {r.reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="rounded-lg border bg-white p-6 text-black print:border-0 print:p-0">
             <h2 className="font-sans mb-4 text-center text-sm font-bold uppercase tracking-wide">
               DAFTAR PEMANTAUAN KEGIATAN PENGENDALIAN
@@ -418,7 +427,7 @@ export function ConsolidationsView() {
               <tbody>
                 <tr>
                   <td className="w-48 py-0.5 font-semibold">Nama Unit Pemilik Resiko</td>
-                  <td className="py-0.5">: {unitOwnerTitle || 'PERUMDA AIR MINUM TIRTA HITA BULELENG'}</td>
+                  <td className="py-0.5">: {preview?.unitTitle ?? '-'}</td>
                 </tr>
                 <tr>
                   <td className="py-0.5 font-semibold">Tahun</td>
@@ -426,7 +435,11 @@ export function ConsolidationsView() {
                 </tr>
                 <tr>
                   <td className="py-0.5 font-semibold">Triwulan</td>
-                  <td className="py-0.5">: {triwulan}</td>
+                  <td className="py-0.5">: {activePreviewBatch.triwulan ?? UNKNOWN_QUARTER}</td>
+                </tr>
+                <tr>
+                  <td className="py-0.5 font-semibold">Keterangan</td>
+                  <td className="py-0.5">: {preview ? documentNote(preview) : 'Memuat dokumen...'}</td>
                 </tr>
               </tbody>
             </table>
@@ -477,7 +490,7 @@ export function ConsolidationsView() {
         title="Hapus batch konsolidasi?"
         description={
           confirmDeleteBatch
-            ? `Batch ${confirmDeleteBatch.id} (${confirmDeleteBatch.orgIds.map(orgName).join(', ')}) akan dihapus dan status divisi terkait dikembalikan menjadi "Disetujui" agar dapat dikonsolidasikan ulang.`
+            ? `Batch ${confirmDeleteBatch.id} (${confirmDeleteBatch.orgIds.map(orgName).join(', ')}) akan dihapus dan status divisi terkait dikembalikan ke status sebelum konsolidasi bila tidak tercakup batch lain.`
             : ''
         }
         confirmLabel="Ya, Hapus Batch"
@@ -540,21 +553,21 @@ function GroupRows({ group }: { group: ConsolidationGroup }) {
           </td>
         </tr>
       ) : (
-        group.rows.map(({ no, risk, rtp, latestMon }) => (
-          <tr key={`${risk.id}-${rtp?.id ?? 'no-rtp'}`} className="align-top">
+        group.rows.map(({ no, riskId, event, owner, rtp, realization }) => (
+          <tr key={`${riskId}-${rtp?.id ?? 'no-rtp'}`} className="align-top">
             <td className="border border-black px-2 py-1.5 text-center tabular-nums">{no}</td>
-            <td className="border border-black px-2 py-1.5">{risk.event}</td>
+            <td className="border border-black px-2 py-1.5">{event}</td>
             <td className="border border-black px-2 py-1.5">{rtp?.description ?? '-'}</td>
-            <td className="border border-black px-2 py-1.5">{rtp?.pic || risk.owner || '-'}</td>
+            <td className="border border-black px-2 py-1.5">{rtp?.pic || owner || '-'}</td>
             <td className="border border-black px-2 py-1.5 text-center">{rtp?.outputIndicator || 'Laporan'}</td>
             <td className="border border-black px-2 py-1.5 text-center">
               {rtp ? formatRtpMonths(rtp.target, rtp.startDate, rtp.endDate) : '-'}
             </td>
             <td className="border border-black px-2 py-1.5 text-center">
-              {latestMon?.actualDate ? formatMonthOnly(latestMon.actualDate) : '-'}
+              {realization?.actualDate ? formatMonthOnly(realization.actualDate) : '-'}
             </td>
             <td className="border border-black px-2 py-1.5">
-              {latestMon?.obstacles && latestMon.obstacles !== '-' ? latestMon.obstacles : '-'}
+              {realization?.obstacles || '-'}
             </td>
           </tr>
         ))
@@ -569,10 +582,10 @@ function GroupDocs({ group, photos }: { group: ConsolidationGroup; photos: Recor
     <div className="flex flex-col gap-3 print:block print:space-y-3">
       <p className="break-after-avoid font-bold">Dokumentasi {group.orgName}</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-[repeat(3,8cm)]">
-        {group.docs.map(({ number, caption, attachment }) => {
-          const src = photos[attachment.id]
+        {group.docs.map(({ number, caption, attachmentId }) => {
+          const src = photos[attachmentId]
           return (
-            <figure key={attachment.id} className="flex break-inside-avoid flex-col gap-1.5">
+            <figure key={number} className="flex break-inside-avoid flex-col gap-1.5">
               {src ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={src} alt={caption} className="aspect-[4/3] w-full border border-neutral-300 object-cover" />
