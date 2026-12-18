@@ -12,6 +12,7 @@ import { RtpStatusBadge } from '@/components/shared/badges'
 import { Field } from '@/components/shared/page-header'
 import { SimpleSelect } from '@/components/shared/simple-select'
 import { formatDate, formatRtpMonths } from '@/lib/format'
+import { isRtpStarted } from '@/lib/recap'
 import type { Attachment, MonitoringEntry, RtpStatus, Triwulan } from '@/lib/types'
 import { RTP_STATUSES, EFFECTIVENESS_OPTIONS, type MonitoringFormState } from './monitoring-shared'
 
@@ -170,7 +171,9 @@ export function ProgressDialog({
                   {!hasPhoto && (
                     <p role="note" className="flex items-start gap-2 rounded-md bg-risk-t/10 px-3 py-2 text-xs text-foreground">
                       <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-risk-t" aria-hidden />
-                      Belum ada foto bukti untuk Triwulan {dialogTriwulan}. Catatan tetap bisa disimpan, tetapi laporan divisi belum bisa diajukan sampai fotonya ada.
+                      Belum ada foto bukti untuk Triwulan {dialogTriwulan}. {isRtpStarted(activeDialog.rtp)
+                        ? 'Catatan tetap bisa disimpan, tetapi laporan divisi belum bisa diajukan sampai fotonya ada.'
+                        : 'Jadwal RTP ini belum mulai, jadi fotonya belum wajib.'}
                     </p>
                   )}
                   {dialogPhotos.length === 0 ? (

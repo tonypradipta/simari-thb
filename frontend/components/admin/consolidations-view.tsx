@@ -18,15 +18,8 @@ import { descendantIds, useOrgName, useStore } from '@/lib/store'
 import { simariApi } from '@/lib/api'
 import type { ConsolidationBatch, ConsolidationDocument, ConsolidationGroup, Triwulan } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { ReviewStatusBadge, toReviewDisplayStatus, type ReviewDisplayStatus } from '@/components/admin/review-status'
 import { buildWordBodyHtml, documentNote, UNKNOWN_QUARTER } from '@/components/admin/consolidation-document'
-
-type ConsolidationDisplayStatus = 'Belum Diperiksa' | 'Disetujui' | 'Perlu Revisi'
-
-function toConsolidationDisplayStatus(status: string): ConsolidationDisplayStatus {
-  if (status === 'Perlu Revisi') return 'Perlu Revisi'
-  if (['Disetujui', 'Dikunci', 'Dikonsolidasikan'].includes(status)) return 'Disetujui'
-  return 'Belum Diperiksa'
-}
 
 export function ConsolidationsView() {
   const { ready, year, orgs, risks, rtps, monitoring, attachments, reports, consolidations, createConsolidation, deleteConsolidation, deleteReport, logExport } = useStore()
@@ -38,7 +31,7 @@ export function ConsolidationsView() {
   const [previewBatchId, setPreviewBatchId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [confirmDeleteBatch, setConfirmDeleteBatch] = useState<ConsolidationBatch | null>(null)
-  const [confirmDeleteUnitReport, setConfirmDeleteUnitReport] = useState<{ id: string; orgName: string; displayStatus: ConsolidationDisplayStatus } | null>(null)
+  const [confirmDeleteUnitReport, setConfirmDeleteUnitReport] = useState<{ id: string; orgName: string; displayStatus: ReviewDisplayStatus } | null>(null)
 
   const reportingUnits = useMemo(() => orgs.filter((o) => o.isReportingUnit), [orgs])
 
@@ -59,7 +52,7 @@ export function ConsolidationsView() {
           return null
         }
 
-        const displayStatus = toConsolidationDisplayStatus(rep.status)
+        const displayStatus = toReviewDisplayStatus(rep.status)
         const eligible = ['Disetujui', 'Dikunci', 'Dikonsolidasikan'].includes(rep.status)
         return {
           org,
@@ -335,18 +328,7 @@ export function ConsolidationsView() {
                       </div>
                     </label>
                     <div className="flex flex-col items-end gap-1.5">
-                      <span
-                        className={cn(
-                          'inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                          u.displayStatus === 'Disetujui'
-                            ? 'bg-risk-r/15 text-risk-r'
-                            : u.displayStatus === 'Perlu Revisi'
-                              ? 'bg-risk-t/15 text-risk-t'
-                              : 'bg-accent text-accent-foreground',
-                        )}
-                      >
-                        {u.displayStatus}
-                      </span>
+                      <ReviewStatusBadge status={u.displayStatus} />
                       <div className="flex items-center gap-2">
                         <Link href={`/admin/pemeriksaan/${reportId}`} className="text-[11px] font-medium text-brand hover:underline">
                           {u.displayStatus === 'Belum Diperiksa' ? 'Periksa' : 'Tinjau'}

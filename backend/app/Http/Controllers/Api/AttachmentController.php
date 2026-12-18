@@ -52,7 +52,7 @@ class AttachmentController extends Controller
             ? SimariService::isMonitoringLocked($user, $risk->org_id, (int) $risk->year)
             : SimariService::isLocked($user, $risk->org_id, (int) $risk->year);
         if ($locked) {
-            return response()->json(['message' => 'Laporan periode ini sudah terkunci.'], 403);
+            return response()->json(['message' => SimariService::lockMessage((int) $risk->year, 'Laporan periode ini sudah terkunci.')], 403);
         }
 
         $file = $request->file('file');
@@ -109,7 +109,7 @@ class AttachmentController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
         if ($risk && SimariService::isLocked($user, $risk->org_id, (int) $risk->year)) {
-            return response()->json(['message' => 'Laporan periode ini sudah terkunci.'], 403);
+            return response()->json(['message' => SimariService::lockMessage((int) $risk->year, 'Laporan periode ini sudah terkunci.')], 403);
         }
         $monEntries = MonitoringEntry::all();
         // Bukti yang sudah menjadi bagian progres triwulan tertutup tidak dapat dihapus.

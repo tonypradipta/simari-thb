@@ -10,7 +10,7 @@ import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 export function NotificationsView() {
-  const { ready, myNotifications, markNotification, markAllNotifications } = useStore()
+  const { ready, myNotifications, openNotification, markAllNotifications } = useStore()
   const router = useRouter()
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
 
@@ -53,10 +53,7 @@ export function NotificationsView() {
             <li key={n.id}>
               <button
                 type="button"
-                onClick={async () => {
-                  await markNotification(n.id)
-                  router.push(n.href)
-                }}
+                onClick={() => router.push(openNotification(n))}
                 className={cn(
                   'flex w-full flex-col gap-1 px-5 py-4 text-left transition-colors hover:bg-pale/70',
                   !n.read && 'bg-pale/50',

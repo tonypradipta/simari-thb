@@ -17,6 +17,7 @@ import { currentYear, formatDateTime } from '@/lib/format'
 import { periodYears, yearStatus } from '@/lib/recap'
 import { cn } from '@/lib/utils'
 import { BrandLockup, BrandMark } from './brand'
+import { PeriodNotOpenedBanner } from './period-not-opened-banner'
 
 function SidebarNav({ groups, collapsed, onNavigate }: { groups: NavGroup[]; collapsed: boolean; onNavigate?: () => void }) {
   const pathname = usePathname()
@@ -59,7 +60,7 @@ function SidebarNav({ groups, collapsed, onNavigate }: { groups: NavGroup[]; col
 }
 
 function NotificationBell() {
-  const { myNotifications, markNotification, markAllNotifications } = useStore()
+  const { myNotifications, openNotification, markAllNotifications } = useStore()
   const router = useRouter()
   const unread = myNotifications.filter((n) => !n.read).length
   return (
@@ -79,7 +80,7 @@ function NotificationBell() {
             <li key={n.id}>
               <button
                 type="button"
-                onClick={() => { markNotification(n.id); router.push(n.href) }}
+                onClick={() => router.push(openNotification(n))}
                 className={cn('flex w-full flex-col gap-0.5 border-b px-4 py-3 text-left transition-colors last:border-0 hover:bg-accent', !n.read && 'bg-pale/60')}
               >
                 <span className="flex items-center gap-2 text-xs font-semibold text-foreground">
@@ -258,6 +259,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <main className="flex-1 px-3 py-4 pb-24 sm:px-5 sm:py-6 lg:px-8 lg:pb-8">
           <div key={pathname} className="animate-page-enter">
+            <PeriodNotOpenedBanner />
             {children}
           </div>
         </main>

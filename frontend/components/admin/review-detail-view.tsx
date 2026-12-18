@@ -494,9 +494,10 @@ export function ReviewDetailView({ id }: { id: string }) {
               ) : (
                 <div className="flex flex-col gap-3">
                   {sortedRisks.map((r, idx) => {
-                    const primaryRtp = unitRtps.find((t) => t.riskId === r.id && t.status !== 'Dibatalkan') ?? unitRtps.find((t) => t.riskId === r.id)
-                    const latestMon = primaryRtp ? unitMonitoring.find((m) => m.rtpId === primaryRtp.id) : undefined
-                    const effectiveStatus = primaryRtp ? effectiveRtpStatus(primaryRtp) : null
+                    // RTP yang dibatalkan tetap ditampilkan, setelah yang aktif.
+                    const plans = unitRtps
+                      .filter((t) => t.riskId === r.id)
+                      .sort((a, b) => Number(a.status === 'Dibatalkan') - Number(b.status === 'Dibatalkan'))
                     const quarters = quarterlyOccurrences(r)
                     const occurrenceTotal = quarters.reduce((a, b) => a + b, 0)
                     return (
@@ -507,33 +508,47 @@ export function ReviewDetailView({ id }: { id: string }) {
                             <span className="tabular-nums font-semibold text-brand">{r.number}</span>
                             <span className="font-semibold text-foreground">{r.event}</span>
                           </div>
-                          {effectiveStatus && <RtpStatusBadge status={effectiveStatus} />}
+                          <span className="text-[11px] text-muted-foreground">{plans.length} RTP</span>
                         </div>
 
                         <div className="mt-3 grid gap-3 lg:grid-cols-3">
-                          <div className="rounded-lg bg-muted/35 p-3">
-                            <span className="text-[11px] font-semibold uppercase text-brand">Rencana Tindak Pengendalian (RTP)</span>
-                            {primaryRtp ? (
-                              <div className="mt-1.5 flex flex-col gap-1">
-                                <span className="font-semibold">{primaryRtp.strategy}</span>
-                                <p>{primaryRtp.description}</p>
-                                <span className="text-muted-foreground">Output: {primaryRtp.outputIndicator}</span>
-                                <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="size-3" /> Jadwal: <strong>{formatRtpMonths(primaryRtp.target, primaryRtp.startDate, primaryRtp.endDate)}</strong></span>
-                                <span className="inline-flex items-center gap-1 text-muted-foreground"><Building2 className="size-3" /> PIC: {primaryRtp.pic}</span>
+                          <div className="flex flex-col gap-3 lg:col-span-2">
+                            {plans.length === 0 && (
+                              <div className="rounded-lg bg-muted/35 p-3">
+                                <span className="text-[11px] font-semibold uppercase text-brand">Rencana Tindak Pengendalian (RTP)</span>
+                                <p className="mt-1.5 italic text-muted-foreground">Belum ada RTP</p>
                               </div>
-                            ) : (
-                              <p className="mt-1.5 italic text-muted-foreground">Belum ada RTP</p>
                             )}
-                          </div>
-
-                          <div className="rounded-lg bg-muted/35 p-3">
-                            <span className="text-[11px] font-semibold uppercase text-brand">Realisasi &amp; Kendala Monitoring</span>
-                            <div className="mt-1.5 flex flex-col gap-1">
-                              <p><span className="font-semibold">Realisasi:</span> {latestMon?.actualResult || 'Belum ada realisasi'}</p>
-                              <p><span className="font-semibold">Waktu Realisasi:</span> {latestMon?.actualDate ? formatMonthOnly(latestMon.actualDate) : '-'}</p>
-                              <p><span className="font-semibold">Kendala:</span> {latestMon?.obstacles && latestMon.obstacles !== '-' ? latestMon.obstacles : '-'}</p>
-                              <p><span className="font-semibold">Efektivitas:</span> {latestMon?.effectiveness ?? 'Belum Dinilai'}</p>
-                            </div>
+                            {plans.map((plan, planIdx) => {
+                              const entries = unitMonitoring.filter((m) => m.rtpId === plan.id)
+                              const latestMon = entries[0]
+                              return (
+                                <div key={plan.id} className="grid gap-3 rounded-lg bg-muted/35 p-3 md:grid-cols-2">
+                                  <div className="flex flex-col gap-1">
+                                    <div className="mb-0.5 flex flex-wrap items-center gap-2">
+                                      <span className="text-[11px] font-semibold uppercase text-brand">
+                                        RTP{plans.length > 1 ? ` ${planIdx + 1} dari ${plans.length}` : ''}
+                                      </span>
+                                      <RtpStatusBadge status={effectiveRtpStatus(plan)} />
+                                    </div>
+                                    <span className="font-semibold">{plan.strategy}</span>
+                                    <p>{plan.description}</p>
+                                    <span className="text-muted-foreground">Output: {plan.outputIndicator}</span>
+                                    <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="size-3" /> Jadwal: <strong>{formatRtpMonths(plan.target, plan.startDate, plan.endDate)}</strong></span>
+                                    <span className="inline-flex items-center gap-1 text-muted-foreground"><Building2 className="size-3" /> PIC: {plan.pic}</span>
+                                  </div>
+                                  <div className="flex flex-col gap-1">
+                                    <span className="mb-0.5 text-[11px] font-semibold uppercase text-brand">
+                                      Realisasi &amp; Kendala{entries.length > 1 ? ` (terbaru dari ${entries.length} catatan)` : ''}
+                                    </span>
+                                    <p><span className="font-semibold">Realisasi:</span> {latestMon?.actualResult || 'Belum ada realisasi'}</p>
+                                    <p><span className="font-semibold">Waktu Realisasi:</span> {latestMon?.actualDate ? formatMonthOnly(latestMon.actualDate) : '-'}</p>
+                                    <p><span className="font-semibold">Kendala:</span> {latestMon?.obstacles && latestMon.obstacles !== '-' ? latestMon.obstacles : '-'}</p>
+                                    <p><span className="font-semibold">Efektivitas:</span> {latestMon?.effectiveness ?? 'Belum Dinilai'}</p>
+                                  </div>
+                                </div>
+                              )
+                            })}
                           </div>
 
                           <div className="flex flex-col justify-between gap-2 rounded-lg border bg-risk-r/5 p-3">

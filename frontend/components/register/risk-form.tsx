@@ -1,5 +1,6 @@
 'use client'
 
+import { isYearNotOpened } from '@/lib/recap'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
@@ -31,7 +32,9 @@ interface ContextPreset {
 }
 
 export function RiskForm({ existing, onClose }: { existing?: Risk; /** Menutup form ubah setelah disimpan atau dibatalkan. */ onClose?: () => void }) {
-  const { user, year, orgs, risks, saveRisk, contexts } = useStore()
+  const { user, year, orgs, risks, saveRisk, contexts, periods, isLocked } = useStore()
+  // Form ubah hanya muncul bila risikonya dapat diubah; form baru dapat dibuka langsung lewat alamatnya.
+  const addLocked = !existing && !!user && isLocked(user.orgId, year)
   const orgName = useOrgName()
   const router = useRouter()
 
@@ -404,10 +407,16 @@ export function RiskForm({ existing, onClose }: { existing?: Risk; /** Menutup f
         </div>
       </Panel>
 
+      {addLocked && !isYearNotOpened(periods, year) && (
+        <p role="note" className="rounded-lg border border-sky/40 bg-pale px-4 py-3 text-xs leading-relaxed text-navy-2">
+          {`Risiko baru tidak dapat ditambahkan karena laporan ${year} sudah diajukan/disetujui atau periode sudah ditutup.`}
+        </p>
+      )}
+
       <div className="sticky bottom-16 z-20 -mx-3 flex flex-wrap justify-end gap-2 border-t bg-background/95 px-3 py-3 backdrop-blur-md sm:-mx-5 sm:px-5 md:mx-0 md:rounded-xl md:border lg:bottom-0">
         <Button variant="ghost" onClick={() => (onClose ? onClose() : router.back())}>Batal</Button>
-        <Button variant="outline" disabled={saving} onClick={() => submit('draft')}><Save /> Simpan draft</Button>
-        <Button className="bg-brand-gradient" disabled={saving} onClick={() => submit('aktif')}><Send /> Simpan risiko</Button>
+        <Button variant="outline" disabled={saving || addLocked} onClick={() => submit('draft')}><Save /> Simpan draft</Button>
+        <Button className="bg-brand-gradient" disabled={saving || addLocked} onClick={() => submit('aktif')}><Send /> Simpan risiko</Button>
       </div>
     </div>
   )

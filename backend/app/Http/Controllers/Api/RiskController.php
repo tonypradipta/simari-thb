@@ -47,7 +47,7 @@ class RiskController extends Controller
             return response()->json(['message' => 'Risiko di luar cakupan akses Anda.'], 403);
         }
         if ($forWrite && SimariService::isLocked($user, $risk->org_id, (int) $risk->year)) {
-            return response()->json(['message' => 'Laporan periode ini sudah terkunci. Perubahan tidak diizinkan.'], 403);
+            return response()->json(['message' => SimariService::lockMessage((int) $risk->year, 'Laporan periode ini sudah terkunci. Perubahan tidak diizinkan.')], 403);
         }
         return null;
     }
@@ -115,7 +115,7 @@ class RiskController extends Controller
         }
         $year = (int) $validated['year'];
         if (SimariService::isLocked($user, $orgId, $year)) {
-            return response()->json(['message' => 'Laporan periode ini sudah terkunci.'], 403);
+            return response()->json(['message' => SimariService::lockMessage($year, 'Laporan periode ini sudah terkunci.')], 403);
         }
 
         if ($validated['status'] === 'aktif') {

@@ -17,6 +17,7 @@ use App\Models\RiskIncident;
 use App\Models\Rtp;
 use App\Models\SystemSetting;
 use App\Models\UnitReport;
+use App\Models\UnlockRequest;
 use App\Models\User;
 use App\Services\SimariService;
 use Illuminate\Http\JsonResponse;
@@ -83,6 +84,8 @@ class BootstrapController extends Controller
                 ? $u->toFrontendArray()
                 : $u->toPublicArray())->values(),
             'periods' => $periods->map->toFrontendArray()->values(),
+            'unlockRequests' => UnlockRequest::when($user->role !== 'superadmin', fn ($q) => $q->where('org_id', $user->org_id))
+                ->orderByDesc('requested_at')->get()->map->toFrontendArray()->values(),
             'risks' => $risks->map->toFrontendArray()->values(),
             'rtps' => $rtps->map->toFrontendArray()->values(),
             'monitoring' => $monitoring->map->toFrontendArray()->values(),

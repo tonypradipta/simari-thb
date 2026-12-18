@@ -39,6 +39,7 @@ tests/                # Unit dan Feature test
 | Organisasi | `/organizations/*` | `OrganizationController` |
 | Pengguna | `/users/*` | `UserController` |
 | Periode | `/periods/*` | `PeriodController` |
+| Pengajuan buka kunci triwulan | `/unlock-requests/*` | `UnlockRequestController` |
 | Master data (kriteria) | `/master-criteria/*` | `MasterCriteriaController` |
 | Pengaturan | `/settings` | `SettingController` |
 | Notifikasi | `/notifications/*` | `NotificationController` |

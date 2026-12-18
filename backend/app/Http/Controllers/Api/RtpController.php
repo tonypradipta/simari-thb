@@ -60,7 +60,7 @@ class RtpController extends Controller
             return response()->json(['ok' => false, 'message' => 'Risiko di luar cakupan akses Anda.'], 403);
         }
         if (SimariService::isLocked($user, $risk->org_id, (int) $risk->year)) {
-            return response()->json(['ok' => false, 'message' => 'Laporan periode ini sudah terkunci.'], 403);
+            return response()->json(['ok' => false, 'message' => SimariService::lockMessage((int) $risk->year, 'Laporan periode ini sudah terkunci.')], 403);
         }
 
         if (RiskEngine::isFraud($risk->category, (bool) $risk->fraud_indicator) && $validated['strategy'] === 'Menerima Risiko') {
@@ -111,7 +111,7 @@ class RtpController extends Controller
             return response()->json(['ok' => false, 'message' => 'Akses ditolak.'], 403);
         }
         if (SimariService::isLocked($user, $risk->org_id, (int) $risk->year)) {
-            return response()->json(['ok' => false, 'message' => 'Laporan periode ini sudah terkunci.'], 403);
+            return response()->json(['ok' => false, 'message' => SimariService::lockMessage((int) $risk->year, 'Laporan periode ini sudah terkunci.')], 403);
         }
 
         $siblingsCount = Rtp::where('risk_id', $rtp->risk_id)->where('id', '!=', $id)->count();

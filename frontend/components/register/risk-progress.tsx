@@ -5,6 +5,7 @@ import { ArrowRight, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { activeRtps } from '@/components/report/division-report-data'
 import { isPhoto } from '@/lib/export/doc-photo'
+import { isRtpStarted } from '@/lib/recap'
 import { APPETITE_RULES, isFraud } from '@/lib/risk-engine'
 import { useStore } from '@/lib/store'
 import type { Attachment, MonitoringEntry, Risk, Rtp } from '@/lib/types'
@@ -27,8 +28,9 @@ export function riskStages(
   const mustTreat = isFraud(risk.category, risk.fraudIndicator) || (!!basis && APPETITE_RULES[basis.level].requiresTreatment)
   const plans = activeRtps(data.rtps).filter((t) => t.riskId === risk.id)
   const photos = data.attachments.filter((a) => a.riskId === risk.id && isPhoto(a))
-  // RTP pertama yang belum punya catatan monitoring atau foto bukti.
+  // RTP pertama yang jadwalnya sudah mulai tetapi belum punya catatan monitoring atau foto bukti.
   const pendingPlan = plans.find((t) => {
+    if (!isRtpStarted(t)) return false
     const entries = data.monitoring.filter((m) => m.rtpId === t.id)
     const hasPhoto = photos.some((p) => p.rtpId === t.id || entries.some((m) => m.attachmentIds.includes(p.id)))
     return entries.length === 0 || !hasPhoto

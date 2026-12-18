@@ -1,5 +1,6 @@
 'use client'
 
+import { isYearNotOpened } from '@/lib/recap'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
@@ -33,7 +34,7 @@ export function treatmentStatusOf(risk: Risk, rtps: { riskId: string; status: st
 }
 
 export function RiskRegisterList({ mode }: { mode: 'unit' | 'company' }) {
-  const { risks, rtps, orgs, year, scopeOrgIds, user, isLocked, monitoring, incidents, attachments, archiveRisk, deleteRisk, duplicateRisk, logExport } = useStore()
+  const { risks, rtps, orgs, year, periods, scopeOrgIds, user, isLocked, monitoring, incidents, attachments, archiveRisk, deleteRisk, duplicateRisk, logExport } = useStore()
   const reportingUnits = useMemo(() => orgs.filter((o) => o.isReportingUnit && o.active).map((o) => o.id), [orgs])
   const orgName = useOrgName()
   const router = useRouter()
@@ -188,9 +189,9 @@ export function RiskRegisterList({ mode }: { mode: 'unit' | 'company' }) {
 
       {mode === 'company' && <ReadOnlyNote />}
 
-      {locked && (
+      {locked && !isYearNotOpened(periods, year) && (
         <p className="rounded-lg border border-sky/40 bg-pale px-4 py-3 text-xs leading-relaxed text-navy-2">
-          Data periode {year} hanya dapat dibaca karena laporan sudah diajukan/disetujui atau periode sudah ditutup. Hubungi Super Admin untuk membuka kembali bila perlu perubahan.
+          {`Data periode ${year} hanya dapat dibaca karena laporan sudah diajukan/disetujui atau periode sudah ditutup. Hubungi Super Admin untuk membuka kembali bila perlu perubahan.`}
         </p>
       )}
 

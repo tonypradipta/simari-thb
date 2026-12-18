@@ -10,12 +10,10 @@ import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { RiskLevelBadge } from '@/components/shared/badges'
-import { DataTable, type Column } from '@/components/shared/data-table'
 import { Field, PageHeader, Panel } from '@/components/shared/page-header'
 import { SimpleSelect } from '@/components/shared/simple-select'
 import { LevelLegend, RiskMatrix } from '@/components/risk-map/risk-matrix'
 import { useCriteria } from '@/hooks/use-criteria'
-import { formatDate } from '@/lib/format'
 import {
   APPETITE_RULES,
   IMPACT_LABELS,
@@ -27,60 +25,15 @@ import {
   TREATMENT_STRATEGIES,
 } from '@/lib/risk-engine'
 import { useStore } from '@/lib/store'
-import type { MasterVersion, RiskCategory } from '@/lib/types'
+import type { RiskCategory } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 type CriteriaForm =
   | { kind: 'likelihood'; levels: { freq: string; pct: string }[]; reason: string }
   | { kind: 'impact'; category: RiskCategory; levels: string[]; reason: string }
 
-const VERSION_COLUMNS: Column<MasterVersion>[] = [
-  {
-    key: 'effective',
-    header: 'Tanggal',
-    sortValue: (m) => m.effectiveDate,
-    className: 'text-xs whitespace-nowrap',
-    cell: (m) => formatDate(m.effectiveDate),
-  },
-  {
-    key: 'name',
-    header: 'Acuan',
-    sortValue: (m) => m.name,
-    cell: (m) => (
-      <span className="font-medium text-foreground">
-        {m.name} <span className="text-xs font-semibold tabular-nums text-brand">{m.version}</span>
-      </span>
-    ),
-  },
-  {
-    key: 'desc',
-    header: 'Alasan / Keterangan',
-    cell: (m) => (
-      <div className="flex flex-col gap-0.5 text-xs">
-        <span>{m.description || '-'}</span>
-        <span className="text-[11px] text-muted-foreground">Oleh {m.editor}</span>
-      </div>
-    ),
-  },
-  {
-    key: 'status',
-    header: 'Status',
-    sortValue: (m) => m.status,
-    cell: (m) => (
-      <span
-        className={cn(
-          'inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-          m.status === 'Berlaku' ? 'bg-risk-r/15 text-risk-r' : 'bg-muted text-muted-foreground',
-        )}
-      >
-        {m.status}
-      </span>
-    ),
-  },
-]
-
 export function MasterDataView() {
-  const { ready, user, masterCriteria, masterVersions, saveLikelihoodCriteria, saveImpactCriteria } = useStore()
+  const { ready, user, masterCriteria, saveLikelihoodCriteria, saveImpactCriteria } = useStore()
   const criteria = useCriteria()
 
   const [category, setCategory] = useState<RiskCategory>(RISK_CATEGORIES[0])
@@ -108,7 +61,7 @@ export function MasterDataView() {
     const filled =
       form.kind === 'impact' ? form.levels.every((l) => l.trim()) : form.levels.every((l) => l.freq.trim() && l.pct.trim())
     if (!filled) return setError('Semua skor 1–5 wajib diisi.')
-    if (!form.reason.trim()) return setError('Alasan perubahan wajib diisi supaya tercatat di riwayat.')
+    if (!form.reason.trim()) return setError('Alasan perubahan wajib diisi supaya tercatat di Audit Trail.')
     setSaving(true)
     setError('')
     try {
@@ -142,7 +95,6 @@ export function MasterDataView() {
             <TabsTrigger value="likelihood">Kriteria Kemungkinan</TabsTrigger>
             <TabsTrigger value="criteria">Kriteria Dampak</TabsTrigger>
             <TabsTrigger value="appetite">Selera Risiko &amp; Strategi</TabsTrigger>
-            <TabsTrigger value="versions">Riwayat Perubahan</TabsTrigger>
           </TabsList>
         </div>
 
@@ -268,17 +220,6 @@ export function MasterDataView() {
             </ul>
           </Panel>
         </TabsContent>
-
-        <TabsContent value="versions">
-          <Panel title="Riwayat Perubahan" description="Tercatat otomatis setiap kali kriteria disimpan" bodyClassName="p-0">
-            <DataTable
-              columns={VERSION_COLUMNS}
-              rows={masterVersions}
-              emptyTitle="Belum ada perubahan"
-              emptyDescription="Perubahan kriteria akan tercatat di sini beserta alasannya."
-            />
-          </Panel>
-        </TabsContent>
       </Tabs>
 
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
@@ -318,7 +259,7 @@ export function MasterDataView() {
                       </div>
                     )
                   })}
-              <Field label="Alasan perubahan" htmlFor="mc-reason" required hint="Tercatat di Riwayat Perubahan">
+              <Field label="Alasan perubahan" htmlFor="mc-reason" required hint="Tercatat di Audit Trail">
                 <Textarea
                   id="mc-reason"
                   rows={2}

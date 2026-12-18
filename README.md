@@ -29,15 +29,16 @@ flowchart LR
 - **Risk Register**: daftar risiko dengan tahap kemajuan dan tombol menuju langkah berikutnya.
 - **Root Cause Analysis** dan **Analisis Risiko**: penilaian inheren dan residual pada matriks 5×5, langsung atau melalui FGD.
 - **Evaluasi Risiko**: keputusan, rencana pengendalian (RTP), dan perkiraan skor setelah pengendalian.
-- **Monitoring Pengendalian**: progres RTP dengan foto bukti, serta keterjadian risiko per Triwulan I–IV.
+- **Monitoring Pengendalian**: progres RTP dengan foto bukti, serta keterjadian risiko per Triwulan I–IV. Triwulan yang terkunci dapat diajukan untuk dibuka kembali.
 - **Laporan Divisi**: checklist kelengkapan, pengajuan, dan unduhan Excel/PDF.
 
 **Super Admin**
 
 - **Dashboard, Peta Risiko, Seluruh Risk Register, dan Monitoring** untuk memantau semua divisi.
 - **Pemeriksaan Laporan**: setujui, minta revisi, kunci, atau buka kembali.
+- **Periode Manajemen Risiko**: buka periode tahunan sebelum divisi dapat mengisi data, tutup di akhir tahun, tutup atau buka triwulan, serta verifikasi pengajuan buka kunci per divisi.
 - **Konsolidasi Laporan**: gabungan laporan divisi per triwulan ke Word/PDF lengkap dengan foto. Isi setiap batch diarsipkan saat dibuat.
-- **Master Data**: kriteria kemungkinan dan dampak dengan riwayat perubahan otomatis.
+- **Master Data**: kriteria kemungkinan dan dampak; setiap perubahan tercatat di Audit Trail.
 - **Organisasi, Pengguna, Periode, Pengaturan, dan Audit Trail**.
 
 ## Teknologi

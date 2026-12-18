@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RiskController;
 use App\Http\Controllers\Api\RtpController;
 use App\Http\Controllers\Api\SettingController;
+use App\Http\Controllers\Api\UnlockRequestController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -81,6 +82,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/contexts', [ContextController::class, 'upsert']);
 
         Route::post('/reports/submit', [ReportController::class, 'submit']);
+        Route::post('/unlock-requests', [UnlockRequestController::class, 'store']);
     });
 
     // Unit Reports
@@ -104,8 +106,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/users/{id}', [UserController::class, 'save']);
     Route::delete('/users/{id}', [UserController::class, 'destroy']);
     Route::post('/periods', [PeriodController::class, 'save']);
+    Route::post('/periods/year/{year}', [PeriodController::class, 'setYear'])->whereNumber('year');
     Route::put('/periods/{id}', [PeriodController::class, 'save']);
     Route::delete('/periods/{id}', [PeriodController::class, 'destroy']);
+    Route::post('/unlock-requests/{id}/decision', [UnlockRequestController::class, 'decide']);
     Route::put('/master-criteria/likelihood', [MasterCriteriaController::class, 'updateLikelihood']);
     Route::put('/master-criteria/impact', [MasterCriteriaController::class, 'updateImpact']);
     Route::put('/settings', [SettingController::class, 'update']);

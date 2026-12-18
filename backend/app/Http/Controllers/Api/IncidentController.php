@@ -83,7 +83,7 @@ class IncidentController extends Controller
             return response()->json(['message' => 'Risiko di luar cakupan akses Anda.'], 403);
         }
         if (SimariService::isMonitoringLocked($user, $risk->org_id, (int) $risk->year)) {
-            return response()->json(['message' => 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.'], 403);
+            return response()->json(['message' => SimariService::lockMessage((int) $risk->year, 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.')], 403);
         }
 
         $isNihil = (bool) ($validated['isNihil'] ?? false);
@@ -166,7 +166,7 @@ class IncidentController extends Controller
             return response()->json(['message' => 'NIHIL hanya dapat ditandai oleh divisi pemilik risiko.'], 403);
         }
         if (SimariService::isMonitoringLocked($user, $user->org_id, $year)) {
-            return response()->json(['message' => 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.'], 403);
+            return response()->json(['message' => SimariService::lockMessage($year, 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.')], 403);
         }
         $startMonth = ['I' => '01', 'II' => '04', 'III' => '07', 'IV' => '10'][$triwulan];
         if (now()->toDateString() < "{$year}-{$startMonth}-01") {
@@ -218,7 +218,7 @@ class IncidentController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
         if (SimariService::isMonitoringLocked($user, $risk->org_id, (int) $risk->year)) {
-            return response()->json(['message' => 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.'], 403);
+            return response()->json(['message' => SimariService::lockMessage((int) $risk->year, 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.')], 403);
         }
 
         if ($message = SimariService::triwulanClosedMessage($user, (int) $risk->year, $incident->triwulan)) {

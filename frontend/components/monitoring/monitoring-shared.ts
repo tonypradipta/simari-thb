@@ -49,7 +49,9 @@ export interface RtpRow {
   effectiveStatus: RtpStatus
   hasNote: boolean
   hasPhoto: boolean
-  /** Catatan dan foto pada triwulan terpilih sudah ada, atau RTP dibatalkan sehingga tidak perlu dipantau. */
+  /** Jadwalnya sudah mulai sampai akhir triwulan terpilih, sehingga catatan dan fotonya wajib ada. */
+  started: boolean
+  /** Catatan dan foto pada triwulan terpilih sudah ada, atau belum wajib (RTP dibatalkan atau belum mulai). */
   complete: boolean
 }
 

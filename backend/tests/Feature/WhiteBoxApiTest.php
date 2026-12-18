@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Period;
 use App\Models\Risk;
 use App\Models\Rtp;
 use App\Models\UnitReport;
@@ -20,6 +21,16 @@ class WhiteBoxApiTest extends TestCase
     use DatabaseTransactions;
 
     private const YEAR = 2030;
+
+    /** Data hanya dapat diisi pada tahun yang periodenya sudah dibuka Super Admin. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Period::create([
+            'id' => 'p-wb-' . self::YEAR, 'name' => 'Periode uji', 'year' => self::YEAR, 'type' => 'tahunan', 'label' => 'Tahunan',
+            'open_date' => '2030-01-01', 'close_date' => '2030-12-31', 'deadline' => '2031-01-10', 'status' => 'aktif', 'admin' => 'Super Admin',
+        ]);
+    }
 
     private function makeRisk(string $orgId, array $extra = []): Risk
     {

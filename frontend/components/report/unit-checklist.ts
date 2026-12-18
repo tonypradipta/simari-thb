@@ -1,5 +1,6 @@
 import { activeRtps } from '@/components/report/division-report-data'
 import { isPhoto } from '@/lib/export/doc-photo'
+import { isRtpStarted } from '@/lib/recap'
 import { isFraud, isLowRisk } from '@/lib/risk-engine'
 import type { Attachment, MonitoringEntry, Risk, RiskContext, Rtp } from '@/lib/types'
 
@@ -102,13 +103,15 @@ export function evaluateUnitChecklist({
         ? `Penilaian Treated Risk (FGD Treated) belum diisi pada ${summarizeRiskNumbers(missingTreated)}`
         : undefined
 
-  // Setiap RTP aktif: minimal satu catatan monitoring dan satu foto bukti.
+  // Setiap RTP aktif yang jadwalnya sudah mulai: minimal satu catatan monitoring dan satu foto bukti.
   const photos = unitAttachments.filter(isPhoto)
   const photoIds = new Set(photos.map((a) => a.id))
   const entriesOf = (t: Rtp) => unitMonitoring.filter((m) => m.rtpId === t.id)
   const risksOf = (list: Rtp[]) => summarizeRiskNumbers(unitRisks.filter((r) => list.some((t) => t.riskId === r.id)))
-  const unmonitored = rtps.filter((t) => entriesOf(t).length === 0)
-  const unproven = rtps.filter(
+  const dueRtps = rtps.filter((t) => isRtpStarted(t))
+  const notStarted = rtps.length - dueRtps.length
+  const unmonitored = dueRtps.filter((t) => entriesOf(t).length === 0)
+  const unproven = dueRtps.filter(
     (t) =>
       !photos.some((a) => a.rtpId === t.id) &&
       !entriesOf(t).some((m) => m.attachmentIds.some((id) => photoIds.has(id))),
@@ -176,7 +179,12 @@ export function evaluateUnitChecklist({
       ok: monitoringOk,
       href: '/unit/monitoring',
       reason: monitoringOk ? undefined : monitoringReasonParts.join('; '),
-      note: rtps.length === 0 ? 'Tidak ada RTP aktif yang perlu dipantau' : undefined,
+      note:
+        rtps.length === 0
+          ? 'Tidak ada RTP aktif yang perlu dipantau'
+          : notStarted > 0
+            ? `${notStarted} RTP jadwalnya belum mulai, jadi catatan dan fotonya belum wajib`
+            : undefined,
     },
   ]
 }

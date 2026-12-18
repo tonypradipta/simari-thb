@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { usePathname } from 'next/navigation'
 import { ApiError, getAuthToken, setAuthToken, simariApi, writes } from '@/lib/api'
 import { currentYear } from './format'
-import { withRecordedOccurrences, yearStatus } from './recap'
+import { latestActiveYear, withRecordedOccurrences, yearStatus } from './recap'
 import type {
   AppNotification,
   AppUser,
@@ -27,6 +27,7 @@ import type {
   Rtp,
   SystemSettings,
   UnitReport,
+  UnlockRequest,
   Triwulan,
   RiskCategory,
 } from './types'
@@ -35,6 +36,7 @@ interface DataState {
   orgs: Organization[]
   users: AppUser[]
   periods: Period[]
+  unlockRequests: UnlockRequest[]
   risks: Risk[]
   rtps: Rtp[]
   monitoring: MonitoringEntry[]
@@ -53,6 +55,7 @@ const emptyData: DataState = {
   orgs: [],
   users: [],
   periods: [],
+  unlockRequests: [],
   risks: [],
   rtps: [],
   monitoring: [],
@@ -75,6 +78,8 @@ const emptyData: DataState = {
 let seq = 1000
 export const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(seq++).toString(36)}`
 
+export type UnlockAction = 'setujui' | 'tolak' | 'tutup'
+
 export type ReviewAction = 'mulai' | 'setujui' | 'revisi' | 'kunci' | 'buka'
 
 interface StoreValue extends DataState {
@@ -82,6 +87,8 @@ interface StoreValue extends DataState {
   user: AppUser | null
   year: number
   setYear: (y: number) => void
+  /** Menandai notifikasi terbaca, memilih tahun periodenya, dan mengembalikan alamat halaman tujuannya. */
+  openNotification: (n: AppNotification) => string
   login: (email: string, password: string) => Promise<{ ok: boolean; user?: AppUser; message?: string }>
   logout: () => Promise<void>
   updateProfile: (patch: { name: string; position: string; nip: string; phone: string }) => Promise<AppUser>
@@ -122,11 +129,14 @@ interface StoreValue extends DataState {
   saveUser: (u: AppUser & { password?: string }) => Promise<void>
   deleteUser: (id: string) => Promise<void>
   savePeriod: (p: Period) => Promise<void>
-  deletePeriod: (id: string) => Promise<void>
+  /** Membuka atau menutup satu tahun penuh untuk semua divisi. */
+  setYearPeriod: (year: number, action: 'buka' | 'tutup', deadline?: string) => Promise<void>
+  /** Divisi mengajukan buka kunci triwulan; Super Admin memutuskannya lewat `decideUnlock`. */
+  requestUnlock: (year: number, triwulan: Triwulan, reason: string) => Promise<void>
+  decideUnlock: (id: string, action: UnlockAction, note: string) => Promise<void>
   saveLikelihoodCriteria: (levels: { freq: string; pct: string }[], reason: string) => Promise<void>
   saveImpactCriteria: (category: RiskCategory, levels: string[], reason: string) => Promise<void>
   updateSettings: (s: Partial<SystemSettings>) => Promise<void>
-  markNotification: (id: string) => Promise<void>
   markAllNotifications: () => Promise<void>
   logExport: (record: string) => Promise<void>
   myNotifications: AppNotification[]
@@ -168,11 +178,18 @@ function keepUnchanged<T>(prev: T, next: T): T {
   return next.map((item) => known.get(stableJson(item)) ?? item) as T
 }
 
+const YEAR_KEY = 'simari_year'
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<DataState>(emptyData)
   const [user, setUser] = useState<AppUser | null>(null)
   const [ready, setReady] = useState(false)
-  const [year, setYear] = useState(currentYear)
+  const [year, setYearState] = useState(currentYear)
+  // Pilihan tahun bertahan saat halaman dimuat ulang, sampai tab ditutup atau pengguna keluar.
+  const setYear = useCallback((y: number) => {
+    setYearState(y)
+    window.sessionStorage.setItem(YEAR_KEY, String(y))
+  }, [])
 
   const applyBootstrap = useCallback((payload: Awaited<ReturnType<typeof simariApi.bootstrap>>) => {
     setUser((prev) => keepUnchanged<AppUser | null>(prev, payload.user))
@@ -180,6 +197,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       orgs: payload.orgs,
       users: payload.users,
       periods: payload.periods,
+      unlockRequests: payload.unlockRequests ?? [],
       risks: payload.risks,
       rtps: payload.rtps,
       monitoring: payload.monitoring,
@@ -211,11 +229,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     ;(async () => {
+      const savedYear = Number(window.sessionStorage.getItem(YEAR_KEY))
+      const hasSavedYear = savedYear >= 2020 && savedYear <= 2100
+      if (hasSavedYear) setYearState(savedYear)
       const token = getAuthToken()
       if (token) {
         try {
           const payload = await simariApi.bootstrap()
-          if (active) applyBootstrap(payload)
+          if (active) {
+            applyBootstrap(payload)
+            if (!hasSavedYear) setYearState(latestActiveYear(payload.periods) ?? currentYear())
+          }
         } catch {
           setAuthToken(null)
           if (active) setUser(null)
@@ -271,13 +295,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAuthToken(res.token)
         const payload = await simariApi.bootstrap()
         applyBootstrap(payload)
+        // Setelah masuk, langsung tampilkan periode terbaru yang masih aktif.
+        setYear(latestActiveYear(payload.periods) ?? currentYear())
         return { ok: true, user: payload.user }
       } catch (err) {
         const message = err instanceof ApiError ? err.message : 'Gagal masuk ke server.'
         return { ok: false, message }
       }
     },
-    [applyBootstrap],
+    [applyBootstrap, setYear],
   )
 
   const login = useCallback((email: string, password: string) => completeLogin({ email, password }), [completeLogin])
@@ -291,6 +317,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setAuthToken(null)
     setUser(null)
     setData(emptyData)
+    window.sessionStorage.removeItem(YEAR_KEY)
+    setYearState(currentYear())
   }, [])
 
   const updateProfile = useCallback(async (patch: { name: string; position: string; nip: string; phone: string }) => {
@@ -325,10 +353,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const lockedByStatus = useCallback(
     (orgId: string, y: number, lockedStatuses: ReportStatus[]) => {
       if (user?.role === 'superadmin') return false
-      if (yearStatus(data.periods, y) === 'ditutup') return true
+      // Data hanya dapat diisi selama periode tahunnya dibuka Super Admin.
+      if (yearStatus(data.periods, y) !== 'aktif') return true
       const unitRoot = data.orgs.find((o) => o.id === orgId)
       const reportOrg = data.reports.find((r) => r.year === y && (r.orgId === orgId || r.orgId === unitRoot?.parentId))
-      if (!reportOrg) return y < 2026
+      if (!reportOrg) return false
       return lockedStatuses.includes(reportOrg.status)
     },
     [data.reports, data.orgs, data.periods, user],
@@ -655,9 +684,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [data.periods],
   )
 
-  const deletePeriod = useCallback(async (id: string) => {
-    await simariApi.deletePeriod(id)
-    setData((d) => ({ ...d, periods: d.periods.filter((x) => x.id !== id) }))
+  const setYearPeriod = useCallback(async (y: number, action: 'buka' | 'tutup', deadline?: string) => {
+    const res = await simariApi.setYearPeriod(y, action, deadline)
+    setData((d) => ({
+      ...d,
+      periods: res.periods,
+      // Menutup tahun juga mengakhiri buka kunci triwulan per divisi di server.
+      unlockRequests:
+        action === 'tutup'
+          ? d.unlockRequests.map((r) => (r.year === y && r.status === 'disetujui' ? { ...r, status: 'selesai' } : r))
+          : d.unlockRequests,
+    }))
+  }, [])
+
+  const requestUnlock = useCallback(async (y: number, triwulan: Triwulan, reason: string) => {
+    const res = await simariApi.requestUnlock(y, triwulan, reason)
+    setData((d) => ({ ...d, unlockRequests: [res.request, ...d.unlockRequests] }))
+  }, [])
+
+  const decideUnlock = useCallback(async (id: string, action: UnlockAction, note: string) => {
+    const res = await simariApi.decideUnlock(id, action, note)
+    setData((d) => ({ ...d, unlockRequests: d.unlockRequests.map((r) => (r.id === id ? res.request : r)) }))
   }, [])
 
   const saveLikelihoodCriteria = useCallback(async (levels: { freq: string; pct: string }[], reason: string) => {
@@ -679,6 +726,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await simariApi.markNotification(id)
     setData((d) => ({ ...d, notifications: d.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) }))
   }, [])
+
+  const openNotification = useCallback(
+    (n: AppNotification) => {
+      markNotification(n.id).catch(() => undefined)
+      const [path, query] = n.href.split('?')
+      const params = new URLSearchParams(query)
+      const target = Number(params.get('tahun'))
+      if (target) setYear(target)
+      params.delete('tahun')
+      return params.size > 0 ? `${path}?${params}` : path
+    },
+    [markNotification, setYear],
+  )
 
   const myNotifications = useMemo(() => {
     if (!user) return []
@@ -708,6 +768,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     user,
     year,
     setYear,
+    openNotification,
     login,
     logout,
     updateProfile,
@@ -747,11 +808,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveUser,
     deleteUser,
     savePeriod,
-    deletePeriod,
+    setYearPeriod,
+    requestUnlock,
+    decideUnlock,
     saveLikelihoodCriteria,
     saveImpactCriteria,
     updateSettings,
-    markNotification,
     markAllNotifications,
     logExport,
     myNotifications,

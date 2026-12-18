@@ -74,7 +74,7 @@ class ContextController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
         if (SimariService::isLocked($user, $validated['orgId'], (int) $validated['year'])) {
-            return response()->json(['message' => 'Laporan periode ini sudah terkunci.'], 403);
+            return response()->json(['message' => SimariService::lockMessage((int) $validated['year'], 'Laporan periode ini sudah terkunci.')], 403);
         }
 
         $ctx = RiskContext::updateOrCreate(

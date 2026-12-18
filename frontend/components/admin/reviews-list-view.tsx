@@ -110,6 +110,7 @@ export function ReviewsListView() {
   if (!ready) return null
 
   const waitingCount = submittedRows.filter((r) => r.displayStatus === 'Belum Diperiksa').length
+  const inReviewCount = submittedRows.filter((r) => r.displayStatus === 'Dalam Pemeriksaan').length
   const revisionCount = submittedRows.filter((r) => r.displayStatus === 'Perlu Revisi').length
   const approvedCount = submittedRows.filter((r) => r.displayStatus === 'Disetujui').length
 
@@ -164,7 +165,7 @@ export function ReviewsListView() {
       className: 'text-right whitespace-nowrap',
       cell: (r) => (
         <div className="inline-flex items-center justify-end gap-1.5">
-          {r.displayStatus === 'Belum Diperiksa' ? (
+          {['Belum Diperiksa', 'Dalam Pemeriksaan'].includes(r.displayStatus) ? (
             <Button
               size="sm"
               variant="action"
@@ -173,7 +174,7 @@ export function ReviewsListView() {
                 router.push(`/admin/pemeriksaan/${r.id}`)
               }}
             >
-              <Eye /> Periksa
+              <Eye /> {r.displayStatus === 'Dalam Pemeriksaan' ? 'Lanjutkan' : 'Periksa'}
             </Button>
           ) : (
             <Button
@@ -213,9 +214,10 @@ export function ReviewsListView() {
         description={`Tinjau laporan divisi yang sudah diajukan – Periode ${year}`}
       />
 
-      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="animate-stagger grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <StatCard tone="brand" label="Laporan Masuk" value={submittedRows.length} icon={ClipboardCheck} />
         <StatCard label="Belum Diperiksa" value={waitingCount} />
+        <StatCard label="Dalam Pemeriksaan" value={inReviewCount} />
         <StatCard label="Perlu Revisi" value={revisionCount} />
         <StatCard label="Disetujui" value={approvedCount} />
       </div>

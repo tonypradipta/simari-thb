@@ -15,7 +15,7 @@ import { PageHeader, Panel, ReadOnlyNote, StatCard } from '@/components/shared/p
 import { SimpleSelect } from '@/components/shared/simple-select'
 import { isPhoto } from '@/lib/export/doc-photo'
 import { today, formatDate, formatRtpMonths } from '@/lib/format'
-import { RTP_STATUS_LIST, TRIWULAN_RANGE, effectiveRtpStatus, triwulanOfMonth, triwulanState, type TriwulanState } from '@/lib/recap'
+import { RTP_STATUS_LIST, TRIWULAN_RANGE, effectiveRtpStatus, isRtpStarted, isYearNotOpened, triwulanOfMonth, triwulanState, type TriwulanState } from '@/lib/recap'
 import { CATEGORY_SHORT, isFraud } from '@/lib/risk-engine'
 import { cn } from '@/lib/utils'
 import { descendantIds, uid, useOrgName, useStore } from '@/lib/store'
@@ -24,6 +24,7 @@ import { exportMonitoringExcel } from './monitoring-excel'
 import { MonitoringPrint } from './monitoring-print'
 import { IncidentDialog } from './incident-dialog'
 import { ProgressDialog } from './progress-dialog'
+import { UnlockRequestNotice } from './unlock-request-notice'
 import { RTP_STATUSES, EFFECTIVENESS_OPTIONS, TRIWULAN_LIST, ALLOWED_FILES, PROBABILITY_LABELS, IMPACT_SCORE_LABELS, entryTriwulan, inferTriwulanFromDate, triwulanStarted, type RtpRow, type MonitoringHistoryRow, type MonitoringFormState, type IncidentFormState } from './monitoring-shared'
 
 const INCOMPLETE = 'belum-lengkap'
@@ -80,6 +81,7 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
     attachments,
     settings,
     periods,
+    unlockRequests,
     scopeOrgIds,
     isMonitoringLocked,
     addMonitoring,
@@ -118,7 +120,14 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
   const canEdit = mode === 'unit' && !locked
   // Triwulan yang sudah berakhir atau ditutup Super Admin tidak dapat dicatat lagi oleh divisi.
   const todayStr = today()
-  const twState = (tw: Triwulan) => triwulanState(periods, year, tw, todayStr)
+  const twState = (tw: Triwulan): TriwulanState => {
+    const state = triwulanState(periods, year, tw, todayStr)
+    // Pengajuan yang disetujui membuka triwulan hanya untuk divisi pengajunya.
+    const unlocked =
+      mode === 'unit' &&
+      unlockRequests.some((r) => r.orgId === user?.orgId && r.year === year && r.triwulan === tw && r.status === 'disetujui')
+    return unlocked && (state === 'berakhir' || state === 'admin') ? 'dibuka' : state
+  }
   const twClosed = (tw: Triwulan) => {
     const state = twState(tw)
     return state === 'berakhir' || state === 'admin'
@@ -202,6 +211,8 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
   // Daftar mitigasi (RTP) sama untuk Triwulan I–IV; yang berbeda per triwulan hanya catatan progresnya.
   const allScopedRtps: RtpRow[] = useMemo(() => {
     const rows: RtpRow[] = []
+    const twEnd = twFilter === 'all' ? todayStr : `${year}-${TRIWULAN_RANGE[twFilter].end}`
+    const startCutoff = twEnd < todayStr ? twEnd : todayStr
     for (const t of rtps) {
       const risk = unitRisks.find((r) => r.id === t.riskId)
       if (!risk) continue
@@ -216,6 +227,7 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
           isPhoto(a) &&
           ((twFilter === 'all' && a.rtpId === t.id) || twEntries.some((m) => m.attachmentIds.includes(a.id))),
       )
+      const started = isRtpStarted(t, startCutoff)
       rows.push({
         id: t.id,
         rtp: t,
@@ -225,7 +237,8 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
         effectiveStatus: twFilter === 'all' ? effectiveRtpStatus(t) : statusInTriwulan(t, entries, twFilter),
         hasNote,
         hasPhoto,
-        complete: t.status === 'Dibatalkan' || (hasNote && hasPhoto),
+        started,
+        complete: t.status === 'Dibatalkan' || !started || (hasNote && hasPhoto),
       })
     }
     // Yang belum lengkap tampil lebih dulu.
@@ -628,6 +641,8 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
       cell: (row) =>
         row.rtp.status === 'Dibatalkan' ? (
           <span className="text-xs text-muted-foreground">Dibatalkan</span>
+        ) : !row.started && !row.hasNote ? (
+          <span className="text-xs text-muted-foreground">Jadwal belum mulai</span>
         ) : (
           <div className="flex flex-col gap-1">
             <CompletenessMark ok={row.hasNote} label="Catatan" />
@@ -729,10 +744,10 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
 
         {mode === 'company' && <ReadOnlyNote />}
 
-        {mode === 'unit' && locked && (
+        {mode === 'unit' && locked && !isYearNotOpened(periods, year) && (
           <p className="flex items-center gap-2 rounded-lg border border-sky/40 bg-pale px-4 py-3 text-xs leading-relaxed text-navy-2">
             <Lock className="size-4 shrink-0" aria-hidden />
-            {isIncidents ? 'Keterjadian risiko' : 'Pengendalian risiko'} periode {year} hanya dapat dibaca karena laporan sedang diperiksa, laporan dikunci, atau periode sudah ditutup.
+            {`${isIncidents ? 'Keterjadian risiko' : 'Pengendalian risiko'} periode ${year} hanya dapat dibaca karena laporan sedang diperiksa, laporan dikunci, atau periode sudah ditutup.`}
           </p>
         )}
 
@@ -743,14 +758,13 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
           </p>
         )}
 
-        {canEdit && closedTws.length > 0 && (
-          <p className="flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-            <Lock className="size-4 shrink-0" aria-hidden />
-            <span>
-              Triwulan {closedTws.join(', ')} {year} sudah ditutup, sehingga {isIncidents ? 'kejadiannya' : 'progresnya'} tidak dapat dicatat, diubah, atau dihapus lagi.
-              {openTws.length > 0 ? ` Pencatatan masih terbuka untuk Triwulan ${openTws.join(', ')}.` : ''}
-            </span>
-          </p>
+        {canEdit && (
+          <UnlockRequestNotice
+            closedTws={closedTws}
+            openTws={openTws}
+            selectedTw={twFilter === 'all' ? null : twFilter}
+            subject={isIncidents ? 'kejadiannya' : 'progresnya'}
+          />
         )}
 
         {/* Triwulan Selector */}
@@ -1046,7 +1060,7 @@ export function MonitoringView({ mode, section }: { mode: 'unit' | 'company'; se
                 statusFilter === 'all'
                   ? 'Belum ada rencana mitigasi (RTP) pada periode ini.'
                   : statusFilter === INCOMPLETE
-                    ? `Semua RTP sudah punya catatan dan foto ${twFilter === 'all' ? 'pada periode ini' : `pada Triwulan ${twFilter}`}.`
+                    ? `Semua RTP yang jadwalnya sudah mulai punya catatan dan foto ${twFilter === 'all' ? 'pada periode ini' : `pada Triwulan ${twFilter}`}.`
                     : `Tidak ada RTP berstatus ${statusFilter} pada periode ini.`
               }
             />

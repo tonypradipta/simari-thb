@@ -42,8 +42,10 @@ class ReportController extends Controller
         if (!in_array($orgId, $scope, true)) {
             return response()->json(['ok' => false, 'message' => 'Akses ditolak.'], 403);
         }
-        if ($user->role !== 'superadmin' && SimariService::isPeriodClosed($year)) {
-            return response()->json(['ok' => false, 'message' => "Periode {$year} sudah ditutup. Laporan tidak dapat diajukan."], 422);
+        if ($user->role !== 'superadmin' && SimariService::yearStatus($year) !== 'aktif') {
+            $message = SimariService::lockMessage($year, "Periode {$year} sudah ditutup. Laporan tidak dapat diajukan.");
+
+            return response()->json(['ok' => false, 'message' => $message], 422);
         }
 
         $rep = UnitReport::firstOrCreate(
@@ -96,7 +98,8 @@ class ReportController extends Controller
             $nextStatus === 'Diajukan' ? 'Laporan diajukan' : 'Laporan diajukan ulang',
             "{$orgName} mengajukan laporan {$year}.",
             "/admin/pemeriksaan/{$rep->id}",
-            ['role' => 'superadmin']
+            ['role' => 'superadmin'],
+            $year
         );
 
         return response()->json(['ok' => true, 'report' => $rep->fresh()->toFrontendArray()]);
@@ -181,7 +184,8 @@ class ReportController extends Controller
                 $titles[$action],
                 "Laporan {$orgName} {$rep->year}: " . ($note ?: $nextStatus),
                 '/unit/laporan',
-                ['role' => 'user', 'orgId' => $rep->org_id]
+                ['role' => 'user', 'orgId' => $rep->org_id],
+                (int) $rep->year
             );
         }
 
@@ -238,7 +242,8 @@ class ReportController extends Controller
             'Laporan dihapus Super Admin',
             "Laporan {$orgName} {$year} dihapus. Data terbuka kembali dan laporan dapat diajukan ulang.",
             '/unit/laporan',
-            ['role' => 'user', 'orgId' => $rep->org_id]
+            ['role' => 'user', 'orgId' => $rep->org_id],
+            (int) $year
         );
 
         return response()->json(['ok' => true]);

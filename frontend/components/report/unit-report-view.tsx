@@ -48,7 +48,7 @@ export function UnitReportView() {
   const status: ReportStatus = report?.status ?? 'Draft'
   const context = user ? contexts.find((c) => c.orgId === user.orgId && c.year === year) : undefined
   const deadline = reportDeadline(periods, year, today())
-  const periodClosed = yearStatus(periods, year) === 'ditutup'
+  const periodClosed = yearStatus(periods, year) !== 'aktif'
 
   const unitRiskIds = useMemo(() => new Set(unitRisks.map((r) => r.id)), [unitRisks])
   const unitRtps = useMemo(() => rtps.filter((t) => unitRiskIds.has(t.riskId)), [rtps, unitRiskIds])
@@ -179,7 +179,7 @@ export function UnitReportView() {
           </div>
         )}
 
-        {SUBMITTABLE.includes(status) && unitRisks.length === 0 && (
+        {!periodClosed && SUBMITTABLE.includes(status) && unitRisks.length === 0 && (
           <div role="note" className="flex items-start gap-3 rounded-xl border border-sky/40 bg-pale p-4 text-xs leading-relaxed text-navy-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>

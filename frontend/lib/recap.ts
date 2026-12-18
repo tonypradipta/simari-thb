@@ -1,4 +1,4 @@
-import { isOverdue, monthOfDate } from './format'
+import { isOverdue, monthOfDate, today } from './format'
 import type { Period, Risk, RiskIncident, Rtp, RtpStatus, Triwulan } from './types'
 
 /**
@@ -19,6 +19,11 @@ export function countRtpStatuses(rtps: Pick<Rtp, 'endDate' | 'status'>[]): Recor
     counts[effectiveRtpStatus(t)] += 1
   })
   return counts
+}
+
+/** Jadwal RTP sudah mulai pada tanggal ini, sehingga catatan progres dan foto buktinya wajib ada (ReportReadiness di backend). */
+export function isRtpStarted(rtp: Pick<Rtp, 'startDate'>, date: string = today()): boolean {
+  return (rtp.startDate ?? '') <= date
 }
 
 export function triwulanOfMonth(month: number): Triwulan {
@@ -60,6 +65,10 @@ export function periodYears(currentYear: number, extraYears: number[]): number[]
   return [...years].sort((a, b) => b - a)
 }
 
+/**
+ * Status periode satu tahun; null berarti belum dibuka Super Admin sehingga divisi belum dapat mengisi data.
+ * Mengikuti periode tahunan bila ada. Aturan yang sama dipakai backend (SimariService::yearStatus).
+ */
 export function yearStatus(periods: Period[], year: number): 'aktif' | 'ditutup' | null {
   const ofYear = periods.filter((p) => p.year === year)
   const annual = ofYear.find((p) => p.type === 'tahunan')
@@ -67,6 +76,17 @@ export function yearStatus(periods: Period[], year: number): 'aktif' | 'ditutup'
   if (relevant.some((p) => p.status === 'aktif' || p.status === 'dibuka')) return 'aktif'
   if (relevant.length > 0 && relevant.every((p) => p.status === 'ditutup')) return 'ditutup'
   return null
+}
+
+/** Tahun terbaru yang periodenya masih aktif; null bila tidak ada yang aktif. */
+export function latestActiveYear(periods: Period[]): number | null {
+  const active = periods.map((p) => p.year).filter((y) => yearStatus(periods, y) === 'aktif')
+  return active.length > 0 ? Math.max(...active) : null
+}
+
+/** Periode tahun ini belum dibuka Super Admin, sehingga divisi belum dapat mengisi data (lihat PeriodNotOpenedBanner). */
+export function isYearNotOpened(periods: Period[], year: number): boolean {
+  return yearStatus(periods, year) === null
 }
 
 export const TRIWULAN_RANGE: Record<Triwulan, { start: string; end: string }> = {

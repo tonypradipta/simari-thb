@@ -62,7 +62,9 @@ class ReportReadiness
             $require('Penilaian Treated Risk belum diisi pada', $needsTreatment->filter(fn ($r) => !$r->treated));
         }
 
-        // Setiap RTP aktif: minimal satu catatan monitoring dan satu foto bukti.
+        // Setiap RTP aktif yang jadwalnya sudah mulai: minimal satu catatan monitoring dan satu foto bukti.
+        $today = now('Asia/Makassar')->toDateString();
+        $due = $rtps->filter(fn (Rtp $t) => (string) $t->start_date <= $today);
         $entries = MonitoringEntry::whereIn('rtp_id', $rtps->pluck('id'))->get()->groupBy('rtp_id');
         $photos = Attachment::whereIn('risk_id', $risks->pluck('id'))->where('mime', 'like', 'image/%')->get();
         $photoIds = $photos->pluck('id')->flip();
@@ -71,9 +73,9 @@ class ReportReadiness
             || $entries->get($t->id, collect())->contains(fn ($m) => collect($m->attachment_ids)->contains(fn ($id) => $photoIds->has($id)));
         $risksOf = fn (Collection $list) => $risks->whereIn('id', $list->pluck('risk_id'));
 
-        $unmonitored = $rtps->filter(fn ($t) => !$entries->has($t->id));
+        $unmonitored = $due->filter(fn ($t) => !$entries->has($t->id));
         $require($unmonitored->count() . ' RTP belum memiliki catatan monitoring pada', $risksOf($unmonitored));
-        $unproven = $rtps->reject($hasEvidence);
+        $unproven = $due->reject($hasEvidence);
         $require($unproven->count() . ' RTP belum memiliki foto bukti pada', $risksOf($unproven));
 
         return $problems;

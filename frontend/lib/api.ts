@@ -23,6 +23,7 @@ import type {
   SystemSettings,
   Triwulan,
   UnitReport,
+  UnlockRequest,
 } from '@/lib/types'
 
 export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api').replace(/\/+$/, '')
@@ -109,6 +110,7 @@ export interface BootstrapPayload {
   orgs: Organization[]
   users: AppUser[]
   periods: Period[]
+  unlockRequests: UnlockRequest[]
   risks: Risk[]
   rtps: Rtp[]
   monitoring: MonitoringEntry[]
@@ -251,8 +253,12 @@ export const simariApi = {
       method: isEdit ? 'PUT' : 'POST',
       body: JSON.stringify(period),
     }),
-  deletePeriod: (id: string) =>
-    apiFetch<{ ok: boolean }>(`/periods/${id}`, { method: 'DELETE' }),
+  setYearPeriod: (year: number, action: 'buka' | 'tutup', deadline?: string) =>
+    apiFetch<{ periods: Period[] }>(`/periods/year/${year}`, { method: 'POST', body: JSON.stringify({ action, deadline }) }),
+  requestUnlock: (year: number, triwulan: Triwulan, reason: string) =>
+    apiFetch<{ request: UnlockRequest }>('/unlock-requests', { method: 'POST', body: JSON.stringify({ year, triwulan, reason }) }),
+  decideUnlock: (id: string, action: 'setujui' | 'tolak' | 'tutup', note: string) =>
+    apiFetch<{ request: UnlockRequest }>(`/unlock-requests/${id}/decision`, { method: 'POST', body: JSON.stringify({ action, note }) }),
   saveLikelihoodCriteria: (levels: { freq: string; pct: string }[], reason: string) =>
     apiFetch<{ masterCriteria: MasterCriteria; masterVersions: MasterVersion[] }>('/master-criteria/likelihood', {
       method: 'PUT',

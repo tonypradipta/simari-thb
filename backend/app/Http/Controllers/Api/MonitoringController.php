@@ -116,7 +116,7 @@ class MonitoringController extends Controller
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
         if (SimariService::isMonitoringLocked($user, $risk->org_id, (int) $risk->year)) {
-            return response()->json(['message' => 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.'], 403);
+            return response()->json(['message' => SimariService::lockMessage((int) $risk->year, 'Monitoring terkunci: laporan sedang diperiksa, dikunci, atau periode sudah ditutup.')], 403);
         }
         $year = (int) $risk->year;
         if ($newDate && !str_starts_with((string) end($reportDates), "{$year}-")) {

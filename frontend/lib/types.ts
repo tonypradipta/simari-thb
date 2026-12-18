@@ -42,6 +42,25 @@ export interface Period {
   admin: string
 }
 
+/** `disetujui`: triwulan terbuka bagi divisi pengaju sampai Super Admin menutupnya (`selesai`). */
+export type UnlockStatus = 'menunggu' | 'disetujui' | 'ditolak' | 'selesai'
+
+/** Pengajuan divisi untuk membuka kunci satu triwulan. */
+export interface UnlockRequest {
+  id: string
+  orgId: string
+  year: number
+  triwulan: Triwulan
+  reason: string
+  status: UnlockStatus
+  requestedBy: string
+  requestedAt: string
+  decidedBy: string
+  decidedAt: string
+  decisionNote: string
+  closedAt: string
+}
+
 export type RiskLevel = 'Sangat Tinggi' | 'Tinggi' | 'Sedang' | 'Rendah' | 'Sangat Rendah'
 
 export type RiskCategory =

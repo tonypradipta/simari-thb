@@ -121,6 +121,13 @@ class ReportReadinessTest extends TestCase
         $this->assertSame([], ReportReadiness::problems(self::ORG, 2026));
     }
 
+    public function test_rtp_that_has_not_started_needs_no_monitoring_yet(): void
+    {
+        $rtp = $this->makeRtp($this->risk());
+        $rtp->update(['start_date' => '2099-01-01', 'end_date' => '2099-03-31']);
+        $this->assertSame([], ReportReadiness::problems(self::ORG, 2026));
+    }
+
     public function test_only_photos_count_as_evidence(): void
     {
         Attachment::where('risk_id', $this->risk()->id)->update(['mime' => 'application/pdf']);

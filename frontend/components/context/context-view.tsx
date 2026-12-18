@@ -1,5 +1,6 @@
 'use client'
 
+import { isYearNotOpened } from '@/lib/recap'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, CheckCircle2, ChevronDown, Download, FileText, Loader2, Lock, Plus, Printer, Save, Send, Trash2, X } from 'lucide-react'
@@ -230,7 +231,7 @@ function buildInitialDraft(
 }
 
 export function ContextView() {
-  const { ready, user, orgs, year, contexts, saveContext, isLocked, logExport } = useStore()
+  const { ready, user, orgs, year, periods, contexts, saveContext, isLocked, logExport } = useStore()
   const orgName = useOrgName()
 
   const existing = useMemo(
@@ -485,10 +486,10 @@ export function ContextView() {
         />
       </div>
 
-      {locked && (
+      {locked && !isYearNotOpened(periods, year) && (
         <p className="no-print flex items-center gap-2 rounded-lg border border-sky/40 bg-pale px-4 py-3 text-xs leading-relaxed text-navy-2">
           <Lock className="size-4 shrink-0" aria-hidden />
-          Konteks periode {year} hanya dapat dibaca karena laporan sudah diajukan/disetujui atau periode sudah ditutup. Hubungi Super Admin untuk membuka kembali bila perlu perubahan.
+          {`Konteks periode ${year} hanya dapat dibaca karena laporan sudah diajukan/disetujui atau periode sudah ditutup. Hubungi Super Admin untuk membuka kembali bila perlu perubahan.`}
         </p>
       )}
 

@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\Period;
 use App\Models\RiskContext;
 use App\Models\UnitReport;
+use App\Models\UnlockRequest;
 use App\Models\User;
 use Illuminate\Support\Str;
 
@@ -64,14 +65,27 @@ class SimariService
             ->each(fn (RiskContext $ctx) => $ctx->update(['owner' => $user->name, 'owner_position' => $user->position]));
     }
 
-    /** Periode ditutup: ikut periode tahunan; tanpa periode tahunan, semua periode tahun itu harus ditutup. */
-    public static function isPeriodClosed(int $year): bool
+    /**
+     * Status periode satu tahun: `aktif`, `ditutup`, atau null bila belum dibuka Super Admin.
+     * Mengikuti periode tahunan; tanpa periode tahunan, dibaca dari semua periode tahun itu. Sama dengan yearStatus di frontend.
+     */
+    public static function yearStatus(int $year): ?string
     {
         $periods = Period::where('year', $year)->get();
         $annual = $periods->firstWhere('type', 'tahunan');
         $relevant = $annual ? collect([$annual]) : $periods;
 
-        return $relevant->isNotEmpty() && $relevant->every(fn (Period $p) => $p->status === 'ditutup');
+        return match (true) {
+            $relevant->contains(fn (Period $p) => in_array($p->status, ['aktif', 'dibuka'], true)) => 'aktif',
+            $relevant->isNotEmpty() && $relevant->every(fn (Period $p) => $p->status === 'ditutup') => 'ditutup',
+            default => null,
+        };
+    }
+
+    /** Pesan penolakan karena kunci; bila penyebabnya periode belum dibuka, sebutkan itu. */
+    public static function lockMessage(int $year, string $default): string
+    {
+        return self::yearStatus($year) === null ? "Periode {$year} belum dibuka oleh Super Admin." : $default;
     }
 
     public const TRIWULAN_RANGE = [
@@ -132,10 +146,23 @@ class SimariService
         return $today < ($period?->open_date ?: "{$year}-{$start}") ? 'belum' : 'berjalan';
     }
 
+    /** Divisi punya pengajuan buka kunci yang disetujui dan belum ditutup kembali untuk triwulan ini. */
+    public static function hasTriwulanUnlock(string $orgId, int $year, string $triwulan): bool
+    {
+        return UnlockRequest::where('org_id', $orgId)
+            ->where('year', $year)
+            ->where('triwulan', $triwulan)
+            ->where('status', UnlockRequest::APPROVED)
+            ->exists();
+    }
+
     /** Pesan penolakan bila triwulan sudah tertutup untuk divisi; Super Admin tidak dibatasi. */
     public static function triwulanClosedMessage(?User $user, int $year, string $triwulan): ?string
     {
         if ($user && $user->role === 'superadmin') {
+            return null;
+        }
+        if ($user && self::hasTriwulanUnlock($user->org_id, $year, $triwulan)) {
             return null;
         }
 
@@ -163,7 +190,8 @@ class SimariService
         if ($user && $user->role === 'superadmin') {
             return false;
         }
-        if (self::isPeriodClosed($year)) {
+        // Data hanya dapat diisi selama periode tahunnya dibuka Super Admin.
+        if (self::yearStatus($year) !== 'aktif') {
             return true;
         }
 
@@ -178,7 +206,7 @@ class SimariService
             ->first();
 
         if (!$report) {
-            return $year < 2026;
+            return false;
         }
 
         return in_array($report->status, $lockedStatuses, true);
@@ -236,14 +264,15 @@ class SimariService
         ]);
     }
 
-    public static function notify(string $title, string $body, string $href, array $audience): AppNotification
+    /** $year: tahun periode yang dibicarakan, supaya tautannya membuka data tahun itu (openNotification di frontend). */
+    public static function notify(string $title, string $body, string $href, array $audience, ?int $year = null): AppNotification
     {
         return AppNotification::create([
             'id' => self::uid('n'),
             'ts' => now()->toISOString(),
             'title' => $title,
             'body' => $body,
-            'href' => $href,
+            'href' => $year ? "{$href}?tahun={$year}" : $href,
             'read' => false,
             'audience' => $audience,
         ]);
